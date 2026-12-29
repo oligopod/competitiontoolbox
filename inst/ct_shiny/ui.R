@@ -297,6 +297,7 @@ trade_results_tabs <- function(type) {
       "Summary",
       value = res,
       tableOutput(paste0("results", suffix)),
+      if (!is_tariff) tableOutput("quotaOutputCaps"),
       note_box(
         tags$b("Note: "),
         "With observed prices, the industry change compares the cost of the post-policy basket at new and old prices. ",
@@ -311,7 +312,7 @@ trade_results_tabs <- function(type) {
       helpText(if (is_tariff) {
         "Tariffs are shown as percentages of consumer price. An input of 0.25 appears as 25."
       } else {
-        "Quotas are shown as percentages of current output. Inf means no limit."
+        "The Details table expresses quotas as percentages of baseline output. Inf means no limit."
       })
     ),
     bslib::nav_panel(
@@ -468,6 +469,7 @@ tariffs_page <- function() {
       helpText(tags$ul(
         tags$li("Copy and paste or manually enter market data into the Inputs table."),
         tags$li("Enter tariffs as fractions of consumer price, then click Simulate."),
+        tags$li("Enter 0 for a product with no tariff."),
         tags$li("Convert statutory duties once with trade::tariff_rate(t) or t / (1 + t). Enter 0.20 for a 25% statutory duty."),
         tags$li("The default example raises the consumer-price tariff fraction from 0.05 to 0.25 on products produced by 'Firm1' and 'Firm2'."),
         tags$li("An asterisk marks a positive tariff in either period. The foreign and domestic groups reflect tariff exposure, which may differ from actual origin.")
@@ -532,7 +534,8 @@ quotas_page <- function() {
       helpText(tags$ul(
         tags$li("Copy and paste or manually enter market data into the Inputs table."),
         tags$li("Click Simulate to simulate a quota."),
-        tags$li("Enter quotas as fractions of current output. Blank cells or Inf mean unlimited output. The example caps Firm1 and Firm2 at 0.75 of current output, starting from no limit."),
+        tags$li("Enter quotas as multiples of baseline output. Enter 0.75 for a cap of 75% of baseline output. Entering 75 permits 75 times baseline output."),
+        tags$li("Blank cells or Inf mean unlimited output. See the Summary tab for the implied output caps."),
         tags$li("An asterisk marks a finite quota in either period, even if it never binds. The foreign and domestic groups reflect quota exposure, which may differ from actual origin.")
       )),
       hr(),

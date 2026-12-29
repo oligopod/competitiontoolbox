@@ -247,8 +247,10 @@ as normalized values. They do not measure total dollars for the market.
 
 For [trade policies](https://github.com/oligopod/trade/blob/master/vignettes/Reference.Rmd),
 enter tariffs as fractions of consumer price. Convert a statutory duty once
-with `trade::tariff_rate(.25)` to enter 0.20. Quotas are fractions of current
-output. A blank quota or `Inf` leaves output unlimited. The example caps the
-first two products at 75% of current output.
+with `trade::tariff_rate(.25)` to enter 0.20. Enter 0 for a product with no
+tariff. Enter quotas as multiples of baseline output. A value of 0.75 caps
+output at 75% of baseline output, and 75 permits 75 times baseline output.
+A blank quota or `Inf` leaves output unlimited. The Summary tab shows the
+current and new output caps in the same units as the quantities in the grid.
 
 ## References

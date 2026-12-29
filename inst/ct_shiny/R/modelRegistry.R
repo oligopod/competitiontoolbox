@@ -203,58 +203,130 @@ format_elasticity_table <- function(res, sim) {
   res
 }
 
-normalize_model_inputs <- function(page, indata) {
-  if (is.null(indata)) {
-    return(indata)
+input_number <- function(data, field, label, valid = is.finite,
+                         requirement = "a finite number", required = TRUE) {
+  values <- data[[field]]
+  if (is.null(values)) values <- rep(NA_real_, nrow(data))
+  text <- trimws(as.character(values), whitespace = "[\\h\\v]")
+  blank <- is.na(text) | !nzchar(text)
+  if (!is.numeric(values)) values <- suppressWarnings(as.numeric(text))
+  bad <- which(ifelse(blank, rep_len(required, length(values)),
+                      is.na(values) | !valid(values)))
+  if (length(bad)) {
+    stop(sprintf("Enter %s for %s in row %s.", requirement, label, rownames(data)[bad[1L]]),
+         call. = FALSE)
   }
+  values
+}
 
-  if (page != "Vertical") {
-    cnames <- colnames(indata)
-    cnames[grepl("^Prices", cnames, ignore.case = TRUE)] <- "Prices"
-    cnames[grepl("^Margins", cnames, ignore.case = TRUE)] <- "Margins"
-    cnames[grepl("Quantities|Revenues", cnames, ignore.case = TRUE)] <- "Output"
-    cnames[grepl("Cost Changes", cnames, ignore.case = TRUE)] <- "mcDeltaInput"
-    cnames[grepl("^Current.*(Tariff|Quota)", cnames, ignore.case = TRUE)] <- "policyPre"
-    cnames[grepl("^New.*(Tariff|Quota)", cnames, ignore.case = TRUE)] <- "policyPost"
-    colnames(indata) <- cnames
-  }
-
-  if (page %in% c("Horizontal", "Tariffs", "Quotas")) {
-    indata <- indata[!is.na(indata$Output), , drop = FALSE]
-  }
-
-  if (page == "Horizontal") {
-    indata$mcDelta <- numeric(nrow(indata))
-    if ("mcDeltaInput" %in% colnames(indata)) {
-      indata$mcDelta <- indata$mcDeltaInput
-      indata$mcDelta[is.na(indata$mcDelta)] <- 0
+normalize_model_owners <- function(data, columns, required = TRUE) {
+  raw <- lapply(columns, function(column) as.character(data[[column]]))
+  owners <- lapply(raw, trimws, whitespace = "[\\h\\v]")
+  for (i in seq_along(columns)) {
+    label <- gsub("\n ", " ", columns[i], fixed = TRUE)
+    if (!length(owners[[i]]) && !required) next
+    if (!length(owners[[i]])) stop("Add the ", label, " column.", call. = FALSE)
+    missing <- which(is.na(owners[[i]]) | !nzchar(owners[[i]]))
+    if (required && length(missing)) {
+      stop("Enter ", label, " in row ", rownames(data)[missing[1L]], ".", call. = FALSE)
     }
-    indata$`Pre-merger\n Owner` <- factor(
-      indata$`Pre-merger\n Owner`,
-      levels = unique(indata$`Pre-merger\n Owner`)
-    )
-    indata$`Post-merger\n Owner` <- factor(
-      indata$`Post-merger\n Owner`,
-      levels = unique(indata$`Post-merger\n Owner`)
-    )
+    data[[columns[i]]] <- owners[[i]]
   }
+  spellings <- unique(data.frame(raw = unlist(raw), owner = unlist(owners)))
+  collisions <- unique(spellings$owner[duplicated(spellings$owner)])
+  collisions <- collisions[!is.na(collisions) & nzchar(collisions)]
+  if (required && length(collisions)) {
+    warning("Different labels identify the same owner after trimming whitespace (",
+            paste(collisions, collapse = ", "), "). Review the owner columns.", call. = FALSE)
+  }
+  data
+}
+
+normalize_model_inputs <- function(page, indata, spec = NULL) {
+  filled <- Reduce(`|`, lapply(indata, function(column) {
+    values <- trimws(as.character(column), whitespace = "[\\h\\v]")
+    !is.na(values) & nzchar(values)
+  }))
+  if (!any(filled)) {
+    stop("Enter at least one product in the input table.", call. = FALSE)
+  }
+  indata <- indata[filled, , drop = FALSE]
+
+  nonnegative <- function(x) is.finite(x) & x >= 0
+  positive_share <- function(x) is.finite(x) & x > 0 & x < 1
 
   if (page == "Vertical") {
     # Handsontable appends units to vertical margin headers on edit.
     names(indata) <- sub("^(marginsUp|marginsDown)\\s.*", "\\1", names(indata), perl = TRUE)
-    indata <- indata[!is.na(indata$sharesDown), , drop = FALSE]
+    indata <- normalize_model_owners(indata, c("ownerPreUp", "ownerPostUp", "ownerPreDown", "ownerPostDown"))
+    indata$sharesDown <- input_number(indata, "sharesDown", "Downstream share",
+                                      positive_share, "a share greater than 0 and less than 1")
+    indata$pricesUp <- input_number(indata, "pricesUp", "Upstream price", nonnegative,
+                                    "a finite non-negative price")
+    indata$pricesDown <- input_number(indata, "pricesDown", "Downstream price", nonnegative,
+                                      "a finite non-negative price")
+    indata$marginsUp <- input_number(indata, "marginsUp", "Upstream margin",
+      required = indata$ownerPreUp != indata$ownerPreDown)
+    indata$marginsDown <- input_number(indata, "marginsDown", "Downstream margin", required = FALSE)
+    if (all(is.na(indata$marginsDown))) stop("Enter at least one downstream margin.", call. = FALSE)
+    return(indata)
   }
 
-  if (page %in% c("Tariffs", "Quotas")) {
-    indata$Owner <- factor(indata$Owner, levels = unique(indata$Owner))
+  cnames <- names(indata)
+  cnames[grepl("^Prices", cnames, ignore.case = TRUE)] <- "Prices"
+  cnames[grepl("^Margins", cnames, ignore.case = TRUE)] <- "Margins"
+  cnames[grepl("Quantities|Revenues", cnames, ignore.case = TRUE)] <- "Output"
+  cnames[grepl("Cost Changes", cnames, ignore.case = TRUE)] <- "mcDeltaInput"
+  cnames[grepl("^Current.*(Tariff|Quota)", cnames, ignore.case = TRUE)] <- "policyPre"
+  cnames[grepl("^New.*(Tariff|Quota)", cnames, ignore.case = TRUE)] <- "policyPost"
+  names(indata) <- cnames
+
+  indata$Output <- input_number(indata, "Output", "Quantities or revenues", nonnegative,
+                                 "a finite non-negative number")
+  if (!any(indata$Output > 0)) {
+    stop("Enter at least one positive quantity or revenue.", call. = FALSE)
   }
+
+  one_price <- (identical(spec$conduct, "cournot") && spec$demand_id %in% c("linear", "loglin")) ||
+    (identical(spec$conduct, "auction2nd") && identical(spec$calibration, "known")) ||
+    (identical(spec$conduct, "moncom") && identical(spec$demand_id, "logit"))
+  optional_prices <- identical(spec$demand_id, "aids") || identical(spec$conduct, "auction2nd")
+  indata$Prices <- input_number(indata, "Prices", "Price", nonnegative,
+                                 "a finite non-negative price",
+                                 required = !is.null(spec) && !one_price && !optional_prices)
+  if (one_price && all(is.na(indata$Prices))) {
+    stop("Enter at least one price for this model.", call. = FALSE)
+  }
+  indata$Margins <- input_number(indata, "Margins", "Margin", required = FALSE)
+
+  if (page == "Horizontal") {
+    indata$mcDelta <- input_number(indata, "mcDeltaInput", "Marginal cost change", required = FALSE)
+    indata$mcDelta[is.na(indata$mcDelta)] <- 0
+    owner_columns <- c("Pre-merger\n Owner", "Post-merger\n Owner")
+  } else {
+    owner_columns <- "Owner"
+  }
+  indata <- normalize_model_owners(indata, owner_columns, required = !identical(spec$conduct, "moncom"))
 
   if (page == "Tariffs") {
-    indata$policyPre[is.na(indata$policyPre)] <- 0
-    indata$policyPost[is.na(indata$policyPost)] <- 0
+    tariff_rate <- function(x) is.finite(x) & x < 1
+    tariff_units <- "a finite fraction below 1 (enter 0 for no tariff)"
+    # Distinguish an omitted policy column from a blank cell in the input grid.
+    indata$policyPre <- if ("policyPre" %in% names(indata)) {
+      input_number(indata, "policyPre", "Current tariff", tariff_rate, tariff_units)
+    } else rep(0, nrow(indata))
+    indata$policyPost <- if ("policyPost" %in% names(indata)) {
+      input_number(indata, "policyPost", "New tariff", tariff_rate, tariff_units)
+    } else indata$policyPre
   }
 
   if (page == "Quotas") {
+    quota <- function(x) x >= 0
+    quota_units <- "a non-negative multiple of baseline output, Inf, or a blank"
+    indata$policyPre <- input_number(indata, "policyPre", "Current quota", quota, quota_units,
+                                     required = FALSE)
+    indata$policyPost <- input_number(indata, "policyPost", "New quota", quota, quota_units,
+                                      required = FALSE)
     indata$policyPre[is.na(indata$policyPre)] <- Inf
     indata$policyPost[is.na(indata$policyPost)] <- Inf
   }
@@ -263,7 +335,14 @@ normalize_model_inputs <- function(page, indata) {
 }
 
 run_model <- function(spec, data, params = list()) {
-  data <- normalize_model_inputs(spec$page, data)
+  if (identical(spec$calibration, "known")) {
+    elasticity <- params$mktElast
+    if (!is.numeric(elasticity) || length(elasticity) != 1L ||
+        !is.finite(elasticity) || elasticity >= 0) {
+      stop("Enter a finite negative market elasticity for this calibration.", call. = FALSE)
+    }
+  }
+  data <- normalize_model_inputs(spec$page, data, spec)
   execution <- switch(
     spec$page,
     Horizontal = run_horizontal_model(spec, data, params),

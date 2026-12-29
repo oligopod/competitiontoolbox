@@ -126,10 +126,34 @@ shinyServer(function(input, output, session) {
 
     # Each page owns its grid. Navigation leaves edits in place, and rendering
     # and simulation both read the selected vertical ownership preset.
-    valuesQuota <- reactiveValues(inputData = tradeInputs(nPossProds, "Quotas"))
-    valuesTariffs <- reactiveValues(inputData = tradeInputs(nPossProds, "Tariffs"))
-    valuesVertical <- reactiveValues(inputData = mergersInputs(nPossProds, "Vertical"))
-    values <- reactiveValues(inputData = mergersInputs(nPossProds, "Horizontal"))
+    grid_state <- function(data) {
+      reactiveValues(inputData = data, numeric_columns = which(vapply(data, is.numeric, logical(1))))
+    }
+    valuesQuota <- grid_state(tradeInputs(nPossProds, "Quotas"))
+    valuesTariffs <- grid_state(tradeInputs(nPossProds, "Tariffs"))
+    valuesVertical <- grid_state(mergersInputs(nPossProds, "Vertical"))
+    values <- grid_state(mergersInputs(nPossProds, "Horizontal"))
+
+    read_input_grid <- function(payload, state) {
+      fields <- unlist(payload$params$rColHeaders)[state$numeric_columns]
+      # hot_to_r otherwise converts malformed text in numeric cells to NA.
+      payload$params$rColClasses[fields] <- "character"
+      data <- hot_to_r(payload)
+      for (field in fields) {
+        tokens <- trimws(data[[field]], whitespace = "[\\h\\v]")
+        blank <- is.na(tokens) | !nzchar(tokens)
+        numbers <- suppressWarnings(as.numeric(tokens))
+        if (all(blank | !is.na(numbers))) data[[field]] <- numbers
+      }
+      data
+    }
+
+    render_input_grid <- function(data, state) {
+      rhandsontable(data, stretchH = "all", contextMenu = FALSE) %>%
+        hot_col(col = seq_len(ncol(data)), valign = "htMiddle") %>%
+        hot_col(col = state$numeric_columns, type = "numeric", format = "0.00", halign = "htCenter") %>%
+        hot_cols(columnSorting = TRUE)
+    }
 
     observeEvent(input$mergerTypeVertical, {
       valuesVertical$inputData <- mergersInputs(
@@ -148,59 +172,72 @@ shinyServer(function(input, output, session) {
     observeEvent(input$addRowsVertical, resize_grid(valuesVertical, input$addRowsVertical))
     observeEvent(input$addRowsTariffs, resize_grid(valuesTariffs, input$addRowsTariffs))
     observeEvent(input$addRowsQuota, resize_grid(valuesQuota, input$addRowsQuota))
-    observeEvent(input$hotTariffs, valuesTariffs$inputData <- hot_to_r(input$hotTariffs))
-    observeEvent(input$hotQuota, valuesQuota$inputData <- hot_to_r(input$hotQuota))
-    observeEvent(input$hotVertical, valuesVertical$inputData <- hot_to_r(input$hotVertical))
-    observeEvent(input$hot, values$inputData <- hot_to_r(input$hot))
+    observeEvent(input$hotTariffs, valuesTariffs$inputData <- read_input_grid(input$hotTariffs, valuesTariffs))
+    observeEvent(input$hotQuota, valuesQuota$inputData <- read_input_grid(input$hotQuota, valuesQuota))
+    observeEvent(input$hotVertical, valuesVertical$inputData <- read_input_grid(input$hotVertical, valuesVertical))
+    observeEvent(input$hot, values$inputData <- read_input_grid(input$hot, values))
 
     # Keep the displayed code and results together until the next simulation.
     # In particular, edits to the live grid must not change a saved scenario.
-    observeEvent(input$simulate | input$simulateVertical | input$simulateTariffs | input$simulateQuota, {
-      page <- req(input$menu)
-      state <- switch(page, Horizontal = values, Vertical = valuesVertical,
-                      Tariffs = valuesTariffs, Quotas = valuesQuota)
-      req(!is.null(state))
-      suffix <- switch(page, Horizontal = "", Quotas = "Quota", page)
-      state$code <- state$market <- state$checks <- state$details <- NULL
-      run <- msgCatcher({
-        spec <- model_spec(page, supply(), demand())
-        run_model(spec, state$inputData, list(mktElast = elasticity(), combine = isTRUE(input$combineProducts)))
-      })
-      state$sim <- run$value
-      if (!is.null(run$value)) {
-        # Keep a usable simulation if any optional report is unavailable.
-        sim <- run$value
-        report <- function(label, expr) {
-          part <- msgCatcher(expr)
-          if (length(part$error)) {
-            part$warning <- c(part$warning, paste(label, "unavailable.", part$error))
-          }
-          run$warning <<- c(run$warning, part$warning)
-          part$value
-        }
-        state$checks <- report("Equilibrium checks", equilibrium_checks(sim))
-        state$market <- report("Market summary", switch(page,
-          Horizontal = mergersSummary(sim),
-          Vertical = {
-            capture.output(market <- vertical::summary(sim, market = TRUE))
-            as.data.frame(market)
-          },
-          tradeMarketReport(sim)
-        ))
-        if (page == "Horizontal") {
-          state$details <- report("Product details", merger_details(sim))
-        }
-        state$code <- report("R code", if (page %in% c("Horizontal", "Vertical")) {
-          mergersTemplateCode(page)
-        } else {
-          tradeTemplateCode(page)
+    bind_simulation <- function(page, state, suffix = "") {
+      force(page)
+      force(state)
+      button <- paste0("simulate", suffix)
+      observeEvent(input[[button]], {
+        req(identical(input$menu, page), input[[button]] > 0)
+        state$code <- state$market <- state$checks <- state$details <- NULL
+        run <- msgCatcher({
+          spec <- model_spec(page, supply(), demand())
+          run_model(spec, state$inputData, list(mktElast = elasticity(), combine = isTRUE(input$combineProducts)))
         })
-      }
-      state$msg <- list(error = run$error, warning = unique(run$warning))
-      panel <- if (length(run$error) || length(run$warning)) "msgpanel" else "respanel"
-      updateTabsetPanel(session, inputId = paste0("inTabset", suffix),
-                        selected = paste0(panel, suffix))
-    })
+        state$sim <- run$value
+        if (!is.null(run$value)) {
+          # Keep a usable simulation if any optional report is unavailable.
+          sim <- run$value
+          report <- function(label, expr) {
+            part <- msgCatcher(expr)
+            if (length(part$error)) {
+              part$warning <- c(part$warning, paste(label, "unavailable.", part$error))
+            }
+            run$warning <<- c(run$warning, part$warning)
+            part$value
+          }
+          state$checks <- report("Equilibrium checks", equilibrium_checks(sim))
+          state$market <- report("Market summary", switch(page,
+            Horizontal = mergersSummary(sim),
+            Vertical = {
+              capture.output(market <- vertical::summary(sim, market = TRUE))
+              as.data.frame(market)
+            },
+            tradeMarketReport(sim)
+          ))
+          if (page == "Horizontal") {
+            state$details <- report("Product details", merger_details(sim))
+          }
+          data <- model_result_inputs(sim)
+          state$code <- report("R code", if (page %in% c("Horizontal", "Vertical")) {
+            mergersTemplateCode(page, data)
+          } else {
+            tradeTemplateCode(page, data)
+          })
+        }
+        state$msg <- list(error = run$error, warning = unique(run$warning))
+        panel <- if (length(run$error) || length(run$warning)) "msgpanel" else "respanel"
+        updateTabsetPanel(session, inputId = paste0("inTabset", suffix),
+                          selected = paste0(panel, suffix))
+      }, ignoreInit = TRUE, priority = -1)
+    }
+    bind_simulation("Horizontal", values)
+    bind_simulation("Vertical", valuesVertical, "Vertical")
+    bind_simulation("Tariffs", valuesTariffs, "Tariffs")
+    bind_simulation("Quotas", valuesQuota, "Quota")
+
+    output$quotaOutputCaps <- renderTable({
+      req(valuesQuota$sim, input$inTabsetQuota == "respanelQuota")
+      caps <- quota_output_caps(model_result_inputs(valuesQuota$sim))
+      caps[-1L] <- lapply(caps[-1L], function(x) trimws(formatC(x, digits = 8, format = "g")))
+      caps
+    }, align = "lrrr")
 
     saved_runs <- reactiveVal(list())
     observeEvent(input$clearComparison, saved_runs(list()))

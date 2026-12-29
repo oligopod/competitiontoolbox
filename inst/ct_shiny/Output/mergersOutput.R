@@ -19,9 +19,7 @@ output$hot <- renderRHandsontable({
   if (missPrices && model_demand_id(demand()) %in% c("ces", "aids")){colnames(inputData)[grepl("Quantities",colnames(inputData))] <- "Revenues"}
   else{{colnames(inputData)[grepl("Revenues",colnames(inputData))] <- "Quantities"}}
 
-  if (!is.null(inputData))
-    rhandsontable(inputData, stretchH = "all", contextMenu = FALSE ) %>% hot_col(col = 1:ncol(inputData), valign = "htMiddle") %>%
-    hot_col(col = which(sapply(inputData, is.numeric)), halign = "htCenter") %>% hot_cols(columnSorting = TRUE)
+  if (!is.null(inputData)) render_input_grid(inputData, values)
 })
 
 # Vertical
@@ -38,9 +36,7 @@ output$hotVertical <- renderRHandsontable({
   if(missPricesUp && input$supplyVertical == "2nd Score Auction"){colnames(inputData)[grepl("marginsUp", colnames(inputData))] <- "marginsUp\n ($/unit)"}
   else{colnames(inputData)[grepl("marginsUp", colnames(inputData))] <- "marginsUp\n (p-c)/p"}
 
-  if (!is.null(inputData))
-    rhandsontable(inputData, stretchH = "all", contextMenu = FALSE ) %>% hot_col(col = 1:ncol(inputData), valign = "htMiddle") %>%
-    hot_col(col = which(sapply(inputData, is.numeric)), halign = "htCenter") %>% hot_cols(columnSorting = TRUE)
+  if (!is.null(inputData)) render_input_grid(inputData, valuesVertical)
 })
 
 
@@ -252,9 +248,8 @@ output$results_diagnosticsVertical <- renderTable({
 # Horizontal
 output$overIDText <- renderText({
 
-  if(is.null(values[["inputData"]])){return()}
-
-  isOverID(input$supply, input$calcElast, values[["inputData"]])
+  req(values$sim)
+  isOverID(values$sim)
 })
 
 # Vertical

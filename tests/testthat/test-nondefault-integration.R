@@ -127,8 +127,8 @@ test_that("partially populated UI grids drop empty rows without changing outputs
       margins <- grep("^Margins", names(base), value = TRUE)
       base[[margins]] <- c(0.25, 0.20, 0.15, 0.10)
     }
-    ## Keep three populated products, interleave explicit empty UI rows, and
-    ## include a named row whose missing output makes it economically unusable.
+    ## A grid can have empty rows between products. A partially filled row is
+    ## an input error because losing one product changes the economic results.
     named_missing_output <- base[4L, , drop = FALSE]
     output_name <- grep("Quantities|Revenues", names(base), value = TRUE)[1L]
     named_missing_output[[output_name]] <- NA_real_
@@ -138,19 +138,41 @@ test_that("partially populated UI grids drop empty rows without changing outputs
       base[3L, , drop = FALSE], blank_row(base)
     )
 
-    result <- suppressWarnings(ct_run_row(row, sparse))
+    expect_error(ct_run_row(row, sparse), "Quantities or revenues in row 4")
+    result <- suppressWarnings(ct_run_row(row, sparse[-4L, , drop = FALSE]))
     oracle <- ct_legacy_model(row, base[1:3, , drop = FALSE])
     inputs <- attr(result, "ct_model_inputs", exact = TRUE)
 
     expect_equal(nrow(inputs), 3L, info = paste(page, "retained rows"))
     expect_equal(inputs$Name, base$Name[1:3],
                  info = paste(page, "retained product order"))
-    expect_false(base$Name[4L] %in% inputs$Name,
-                 info = paste(page, "named missing-output row dropped"))
     expect_true(all(!is.na(inputs$Output)), info = paste(page, "no empty output"))
     package <- if (page == "Horizontal") "antitrust" else "trade"
     ct_expect_nondefault_parity(result, oracle, package)
   }
+})
+
+test_that("tariff cells require explicit rates while omitted policy columns keep their defaults", {
+  ct_load_core()
+  spec <- ct_app_env$model_spec("Tariffs", "Bertrand", "logit")
+  run <- function(data) ct_app_env$run_model(spec, data, list(mktElast = -1))
+  data <- ct_default_inputs("Tariffs")
+  current <- grep("^Current", names(data))
+  new <- grep("^New", names(data))
+  bad <- data
+  bad[1L, current] <- NA_real_
+  expect_error(run(bad), "Current tariff in row 1")
+  bad <- data
+  bad[2L, new] <- NA_real_
+  expect_error(run(bad), "New tariff in row 2")
+  bad[2L, new] <- 25
+  expect_error(run(bad), "New tariff in row 2")
+
+  no_change <- suppressWarnings(run(data[, -new]))
+  expect_equal(trade::calcPrices(no_change, pre = FALSE),
+               trade::calcPrices(no_change, pre = TRUE), tolerance = 1e-7)
+  no_current <- suppressWarnings(run(data[, -current]))
+  expect_equal(no_current@tariffPre, rep(0, 4L))
 })
 
 test_that("vertical routes preserve custom upstream and downstream ownership transitions", {

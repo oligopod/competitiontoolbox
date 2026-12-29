@@ -25,8 +25,8 @@ tradeInputs <- function(nrows, type = c("Tariffs", "Quotas")) {
                      check.names=FALSE)
   }
   else if (type == "Quotas"){
-    fx <- data.frame('Current \nQuota \n(proportion)' = c(Inf,Inf,Inf,Inf),
-                     'New \nQuota \n(proportion)' = c(.75,.75,Inf,Inf),
+    fx <- data.frame('Current \nQuota \n(baseline multiple)' = c(Inf,Inf,Inf,Inf),
+                     'New \nQuota \n(baseline multiple)' = c(.75,.75,Inf,Inf),
                      stringsAsFactors = FALSE,
                      check.names=FALSE)
 

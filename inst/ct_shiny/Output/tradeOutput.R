@@ -21,9 +21,7 @@ output$hotTariffs <- renderRHandsontable({
   if (missPrices && model_demand_id(demand()) %in% c("ces", "aids")){colnames(inputData)[grepl("Quantities",colnames(inputData))] <- "Revenues"}
   else{{colnames(inputData)[grepl("Revenues",colnames(inputData))] <- "Quantities"}}
 
-  if (!is.null(inputData))
-    rhandsontable(inputData, stretchH = "all", contextMenu = FALSE ) %>% hot_col(col = 1:ncol(inputData), valign = "htMiddle") %>%
-    hot_col(col = which (sapply(inputData,is.numeric)),halign = "htCenter" ) %>% hot_cols(columnSorting = TRUE)
+  if (!is.null(inputData)) render_input_grid(inputData, valuesTariffs)
 })
 
 # Quotas
@@ -47,9 +45,7 @@ output$hotQuota <- renderRHandsontable({
   if (missPrices && model_demand_id(demand()) %in% c("ces", "aids")){colnames(inputData)[grepl("Quantities",colnames(inputData))] <- "Revenues"}
   else{{colnames(inputData)[grepl("Revenues",colnames(inputData))] <- "Quantities"}}
 
-  if (!is.null(inputData))
-    rhandsontable(inputData, stretchH = "all", contextMenu = FALSE ) %>% hot_col(col = 1:ncol(inputData), valign = "htMiddle") %>%
-    hot_col(col = which (sapply(inputData,is.numeric)),halign = "htCenter" ) %>% hot_cols(columnSorting = TRUE)
+  if (!is.null(inputData)) render_input_grid(inputData, valuesQuota)
 })
 
 
@@ -247,17 +243,15 @@ output$results_diagnosticsQuota <- renderTable({
 # Tariffs
 output$overIDTextTariffs <- renderText({
 
-  if(is.null(valuesTariffs[["inputData"]])){return()}
-
-  isOverID(input$supplyTariffs, input$calcElastTariffs, valuesTariffs[["inputData"]])
+  req(valuesTariffs$sim)
+  isOverID(valuesTariffs$sim)
 })
 
 # Quotas
 output$overIDTextQuota <- renderText({
 
-  if(is.null(valuesQuota[["inputData"]])){return()}
-
-  isOverID(input$supplyQuota, input$calcElastQuota, valuesQuota[["inputData"]])
+  req(valuesQuota$sim)
+  isOverID(valuesQuota$sim)
 })
 
 
