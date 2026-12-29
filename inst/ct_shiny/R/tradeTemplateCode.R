@@ -1,14 +1,11 @@
-tradeTemplateCode <- function(type){
+tradeTemplateCode <- function(type, indata = NULL) {
   type <- match.arg(type, c("Tariffs", "Quotas"))
-  indata <- if (type == "Tariffs") {
-    valuesTariffs[["inputData"]]
-  } else {
-    valuesQuota[["inputData"]]
-  }
-  indata <- normalize_model_inputs(type, indata)
-  if (!nrow(indata)) return(character())
-  data_code <- paste0("simdata <- ", script_literal(indata))
   spec <- model_spec(type, supply(), demand())
+  if (is.null(indata)) {
+    grid <- if (type == "Tariffs") valuesTariffs$inputData else valuesQuota$inputData
+    indata <- normalize_model_inputs(type, grid, spec)
+  }
+  data_code <- paste0("simdata <- ", script_literal(indata))
   known_elast <- identical(spec$calibration, "known")
   mkt_input <- if (type == "Tariffs") input$enterElastTariffs else input$enterElastQuota
   mkt_code <- if (known_elast) script_literal(mkt_input) else NULL
@@ -112,6 +109,13 @@ tradeTemplateCode <- function(type){
     model_code,
     '## Summary Tab Results:',
     market_summary_code,
+    if (type == "Quotas") {
+      c(
+        paste0("quota_output_caps <- ", paste(deparse(quota_output_caps), collapse = "\n")),
+        "quota_caps <- quota_output_caps(simdata)",
+        "print(quota_caps, row.names = FALSE)"
+      )
+    },
     '',
     '## Details Tab Results:',
     paste0('details <- trade::summary(simres, revenue = ', revenue_code,

@@ -93,3 +93,16 @@ run_quota_model <- function(spec, indata, params = list()) {
   }
   list(fit = fit, result = result, simulation_api = "trade::simulate")
 }
+
+quota_output_caps <- function(indata) {
+  cap <- function(multiplier) {
+    ifelse(is.infinite(multiplier), Inf, multiplier * indata$Output)
+  }
+  data.frame(
+    Product = indata$Name,
+    `Baseline output` = indata$Output,
+    `Current output cap` = cap(indata$policyPre),
+    `New output cap` = cap(indata$policyPost),
+    check.names = FALSE
+  )
+}

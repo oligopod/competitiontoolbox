@@ -51,6 +51,17 @@ test_that("A: actual Shiny session routes pages and recovers from invalid edited
   ct_require_stack()
   app_dir <- dirname(ct_app_file("server.R"))
   shiny::testServer(shiny::shinyAppDir(normalizePath(app_dir)), {
+    edit_grid <- function(id, edited) {
+      # Send the widget payload through the same conversion as a browser edit.
+      widget <- rhandsontable::rhandsontable(edited)$x
+      data <- lapply(seq_len(nrow(edited)), function(row) {
+        lapply(unname(as.list(edited[row, ])), function(cell) {
+          if (is.na(cell) || (is.numeric(cell) && is.infinite(cell))) NULL else cell
+        })
+      })
+      payload <- list(data = data, changes = list(event = "afterChange"), params = widget)
+      do.call(session$setInputs, setNames(list(payload), id))
+    }
     session$setInputs(menu = "Horizontal", supply = "Bertrand", supplyTariffs = "Bertrand",
       supplyQuota = "Bertrand", supplyVertical = "Bertrand", demand1 = "logit",
       demandTariffs1 = "logit", demandQuota1 = "logit", demandVertical1 = "logit",
@@ -61,6 +72,8 @@ test_that("A: actual Shiny session routes pages and recovers from invalid edited
       mergerTypeVertical = "Upstream", simulate = 0L, simulateVertical = 0L,
       simulateTariffs = 0L, simulateQuota = 0L, inTabset = "respanel",
       inTabsetVertical = "respanelVertical", inTabsetTariffs = "respanelTariffs", inTabsetQuota = "respanelQuota")
+    expect_null(values$sim)
+    expect_null(values$msg)
     session$setInputs(simulate = 1L)
     expect_null(values$msg$error)
     expect_true(all(is.finite(antitrust::calcPrices(values$sim, pre = FALSE))))
@@ -82,15 +95,49 @@ test_that("A: actual Shiny session routes pages and recovers from invalid edited
     session$setInputs(inTabset = "msgpanel")
     expect_match(output$errors, "price", ignore.case = TRUE)
     values$inputData <- valid
-    session$setInputs(simulate = 3L)
+    session$setInputs(simulate = 3L, enterElast = "")
+    expect_null(values$sim)
+    expect_match(output$errors, "finite negative market elasticity")
+    session$setInputs(simulate = 4L, enterElast = -1)
     expect_null(values$msg$error)
+    expect_equal(antitrust::calcPrices(values$sim, pre = FALSE), baseline)
+    duplicate <- valid
+    duplicate[["Post-merger\n Owner"]][2] <- " Firm1 "
+    edit_grid("hot", duplicate)
+    session$setInputs(simulate = 5L)
+    expect_null(values$msg$error)
+    expect_match(values$msg$warning, "same owner after trimming whitespace", all = FALSE)
     expect_equal(antitrust::calcPrices(values$sim, pre = FALSE), baseline)
     session$setInputs(menu = "Tariffs", simulateTariffs = 1L)
     expect_null(valuesTariffs$msg$error)
     expect_true(all(is.finite(trade::calcPrices(valuesTariffs$sim, pre = FALSE))))
+    tariffs <- valuesTariffs$inputData
+    missing_tariff <- tariffs
+    missing_tariff[1L, grep("^New", names(tariffs))] <- NA_real_
+    edit_grid("hotTariffs", missing_tariff)
+    session$setInputs(simulateTariffs = 2L, inTabsetTariffs = "msgpanelTariffs")
+    expect_null(valuesTariffs$sim)
+    expect_match(output$errorsTariffs, "New tariff in row 1")
+    edit_grid("hotTariffs", tariffs)
+    session$setInputs(simulateTariffs = 3L)
+    expect_null(valuesTariffs$msg$error)
     session$setInputs(menu = "Quotas", simulateQuota = 1L)
     expect_null(valuesQuota$msg$error)
     expect_true(all(is.finite(trade::calcPrices(valuesQuota$sim, pre = FALSE))))
+    quota <- valuesQuota$inputData
+    new_quota <- grep("^New", names(quota))
+    quota[1, new_quota] <- 75
+    quota[3, new_quota] <- NA_real_
+    edit_grid("hotQuota", quota)
+    session$setInputs(simulateQuota = 2L)
+    expect_null(valuesQuota$msg$error)
+    expect_equal(model_result_inputs(valuesQuota$sim)$policyPost, c(75, .75, Inf, Inf))
+    expect_equal(quota_output_caps(model_result_inputs(valuesQuota$sim))[["New output cap"]],
+                 c(3000, 22.5, Inf, Inf))
+    post_output <- ct_numeric(trade::calcQuantities(valuesQuota$sim, pre = FALSE))
+    expect_lt(post_output[1L], 3000)
+    expect_equal(post_output[2L], 22.5, tolerance = 1e-6)
+    expect_match(output$quotaOutputCaps, "3000|3,000")
     session$setInputs(menu = "Vertical", simulateVertical = 1L)
     expect_null(valuesVertical$msg$error)
     expect_true(all(is.finite(unlist(vertical::calcPrices(valuesVertical$sim, pre = FALSE)))))
@@ -142,9 +189,13 @@ test_that("A: actual Shiny session routes pages and recovers from invalid edited
   })
 })
 
-test_that("all 34 displayed R scripts replay the simulated market in clean R", {
-  skip_if_not(ct_extended_tier(), "set COMPETITIONTOOLBOX_TEST_TIER=EXTENDED or NIGHTLY")
-  ct_require_stack()
+test_that("displayed R scripts replay the simulated market in clean R", {
+  ct_load_core()
+  # Fast checks cover all pages and conduct families, the homogeneous
+  # Cournot matrix, and both elasticity settings. Weekly checks replay all rows.
+  rows <- if (ct_extended_tier()) seq_len(nrow(ct_app_env$model_registry())) else {
+    c(1L, 6L, 8L, 14L, 15L, 16L, 17L, 23L, 24L, 31L, 33L, 34L)
+  }
   app_dir <- dirname(ct_app_file("server.R"))
   directory <- tempfile("ct-replay-")
   dir.create(directory)
@@ -163,12 +214,20 @@ test_that("all 34 displayed R scripts replay the simulated market in clean R", {
       inTabsetVertical = "respanelVertical", inTabsetTariffs = "respanelTariffs",
       inTabsetQuota = "respanelQuota")
     registry <- model_registry()
-    for (i in seq_len(nrow(registry))) {
+    for (i in rows) {
       row <- registry[i, ]
       page <- row$page
       suffix <- switch(page, Horizontal = "", Quotas = "Quota", page)
       state <- switch(page, Horizontal = values, Vertical = valuesVertical,
                       Tariffs = valuesTariffs, Quotas = valuesQuota)
+      if (page == "Horizontal") {
+        state$inputData[["Post-merger\n Owner"]][2L] <- " Firm1 "
+      }
+      if (page == "Quotas") {
+        new_quota <- grep("^New", names(state$inputData))
+        state$inputData[1L, new_quota] <- 75
+        state$inputData[3L, new_quota] <- NA_real_
+      }
       index <- switch(page,
         Horizontal = match(row$supply, c("Bertrand", "2nd Score Auction", "Cournot")),
         Vertical = match(row$supply, c("Bertrand", "2nd Score Auction")),
@@ -206,16 +265,20 @@ test_that("all 34 displayed R scripts replay the simulated market in clean R", {
       expect_match(program, "::checkEquilibrium(", fixed = TRUE)
       package <- row$upstream_package
       expected <- list(checks = equilibrium_checks(state$sim))
+      if (page == "Quotas") expected$quota_caps <- quota_output_caps(model_result_inputs(state$sim))
       for (method in c("calcPrices", "calcShares", "calcMargins", "calcQuantities")) {
-        expected[[method]] <- getExportedValue(package, method)(state$sim, pre = FALSE)
+        getter <- getExportedValue(package, method)
+        expected[[method]] <- lapply(c(TRUE, FALSE), function(pre) getter(state$sim, pre = pre))
       }
       saveRDS(expected, file.path(directory, paste0(i, ".rds")))
       writeLines(c("set.seed(260911L)", program,
         if (page == "Vertical") "simres <- simres_vert",
         sprintf("expected <- readRDS('%d.rds')", i),
         "stopifnot(isTRUE(all.equal(checks, expected$checks, tolerance = 1e-7)))",
-        "for (method in setdiff(names(expected), 'checks')) {",
-        sprintf("  actual <- getExportedValue('%s', method)(simres, pre = FALSE)", package),
+        if (page == "Quotas") "stopifnot(isTRUE(all.equal(quota_caps, expected$quota_caps)))",
+        "for (method in setdiff(names(expected), c('checks', 'quota_caps'))) {",
+        sprintf("  getter <- getExportedValue('%s', method)", package),
+        "  actual <- lapply(c(TRUE, FALSE), function(pre) getter(simres, pre = pre))",
         "  stopifnot(isTRUE(all.equal(actual, expected[[method]], tolerance = 1e-7)))",
         "}"), file.path(directory, paste0(i, ".R")))
     }
@@ -223,7 +286,7 @@ test_that("all 34 displayed R scripts replay the simulated market in clean R", {
 
   driver <- file.path(directory, "replay.R")
   writeLines(c(paste0("setwd(", encodeString(directory, quote = '"'), ")"),
-    "for (i in 1:34) {",
+    paste0("for (i in c(", paste(rows, collapse = ", "), ")) {"),
     "  message('Replaying row ', i)",
     "  sys.source(paste0(i, '.R'), envir = new.env(parent = globalenv()))",
     "}"), driver)

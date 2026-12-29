@@ -155,51 +155,62 @@ shinyServer(function(input, output, session) {
 
     # Keep the displayed code and results together until the next simulation.
     # In particular, edits to the live grid must not change a saved scenario.
-    observeEvent(input$simulate | input$simulateVertical | input$simulateTariffs | input$simulateQuota, {
-      page <- req(input$menu)
-      state <- switch(page, Horizontal = values, Vertical = valuesVertical,
-                      Tariffs = valuesTariffs, Quotas = valuesQuota)
-      req(!is.null(state))
-      suffix <- switch(page, Horizontal = "", Quotas = "Quota", page)
-      state$code <- state$market <- state$checks <- state$details <- NULL
-      run <- msgCatcher({
-        spec <- model_spec(page, supply(), demand())
-        run_model(spec, state$inputData, list(mktElast = elasticity(), combine = isTRUE(input$combineProducts)))
-      })
-      state$sim <- run$value
-      if (!is.null(run$value)) {
-        # Keep a usable simulation if any optional report is unavailable.
-        sim <- run$value
-        report <- function(label, expr) {
-          part <- msgCatcher(expr)
-          if (length(part$error)) {
-            part$warning <- c(part$warning, paste(label, "unavailable.", part$error))
-          }
-          run$warning <<- c(run$warning, part$warning)
-          part$value
-        }
-        state$checks <- report("Equilibrium checks", equilibrium_checks(sim))
-        state$market <- report("Market summary", switch(page,
-          Horizontal = mergersSummary(sim),
-          Vertical = {
-            capture.output(market <- vertical::summary(sim, market = TRUE))
-            as.data.frame(market)
-          },
-          tradeMarketReport(sim)
-        ))
-        if (page == "Horizontal") {
-          state$details <- report("Product details", merger_details(sim))
-        }
-        state$code <- report("R code", if (page %in% c("Horizontal", "Vertical")) {
-          mergersTemplateCode(page)
-        } else {
-          tradeTemplateCode(page)
+    bind_simulation <- function(page, state, suffix = "") {
+      force(page)
+      force(state)
+      button <- paste0("simulate", suffix)
+      observeEvent(input[[button]], {
+        req(identical(input$menu, page), input[[button]] > 0)
+        state$code <- state$market <- state$checks <- state$details <- NULL
+        run <- msgCatcher({
+          spec <- model_spec(page, supply(), demand())
+          run_model(spec, state$inputData, list(mktElast = elasticity(), combine = isTRUE(input$combineProducts)))
         })
-      }
-      state$msg <- list(error = run$error, warning = unique(run$warning))
-      panel <- if (length(run$error) || length(run$warning)) "msgpanel" else "respanel"
-      updateTabsetPanel(session, inputId = paste0("inTabset", suffix),
-                        selected = paste0(panel, suffix))
+        state$sim <- run$value
+        if (!is.null(run$value)) {
+          # Keep a usable simulation if any optional report is unavailable.
+          sim <- run$value
+          report <- function(label, expr) {
+            part <- msgCatcher(expr)
+            if (length(part$error)) {
+              part$warning <- c(part$warning, paste(label, "unavailable.", part$error))
+            }
+            run$warning <<- c(run$warning, part$warning)
+            part$value
+          }
+          state$checks <- report("Equilibrium checks", equilibrium_checks(sim))
+          state$market <- report("Market summary", switch(page,
+            Horizontal = mergersSummary(sim),
+            Vertical = {
+              capture.output(market <- vertical::summary(sim, market = TRUE))
+              as.data.frame(market)
+            },
+            tradeMarketReport(sim)
+          ))
+          if (page == "Horizontal") {
+            state$details <- report("Product details", merger_details(sim))
+          }
+          data <- model_result_inputs(sim)
+          state$code <- report("R code", if (page %in% c("Horizontal", "Vertical")) {
+            mergersTemplateCode(page, data)
+          } else {
+            tradeTemplateCode(page, data)
+          })
+        }
+        state$msg <- list(error = run$error, warning = unique(run$warning))
+        panel <- if (length(run$error) || length(run$warning)) "msgpanel" else "respanel"
+        updateTabsetPanel(session, inputId = paste0("inTabset", suffix),
+                          selected = paste0(panel, suffix))
+      }, ignoreInit = TRUE, priority = -1)
+    }
+    bind_simulation("Horizontal", values)
+    bind_simulation("Vertical", valuesVertical, "Vertical")
+    bind_simulation("Tariffs", valuesTariffs, "Tariffs")
+    bind_simulation("Quotas", valuesQuota, "Quota")
+
+    output$quotaOutputCaps <- renderTable({
+      req(valuesQuota$sim, input$inTabsetQuota == "respanelQuota")
+      quota_output_caps(model_result_inputs(valuesQuota$sim))
     })
 
     saved_runs <- reactiveVal(list())

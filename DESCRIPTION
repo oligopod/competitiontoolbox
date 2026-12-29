@@ -1,7 +1,7 @@
 Package: competitiontoolbox
 Type: Package
 Title: A Graphical Interface for Counterfactual Analysis of Mergers and Trade Policy
-Version: 0.9.1.9004
+Version: 0.9.1.9005
 Date: 2026-12-16
 Authors@R: c(person("Charles", "Taragin", email = "ctaragin+competitiontoolbox@gmail.com",
                   role = c("aut", "cre")),

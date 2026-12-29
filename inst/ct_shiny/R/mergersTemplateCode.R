@@ -1,12 +1,14 @@
-mergersTemplateCode <- function(type){
+mergersTemplateCode <- function(type, indata = NULL) {
   type <- match.arg(type, c("Horizontal", "Vertical"))
+  spec <- model_spec(type, supply(), demand())
+  if (is.null(indata)) {
+    grid <- if (type == "Horizontal") values$inputData else valuesVertical$inputData
+    indata <- normalize_model_inputs(type, grid, spec)
+  }
 
   if (identical(type, "Horizontal")) {
-    indata <- normalize_model_inputs(type, values$inputData)
-    if (!nrow(indata)) return(character())
     indata$mcDeltaInput <- NULL
     names(indata) <- sub("\n", "", names(indata), fixed = TRUE)
-    spec <- model_spec(type, supply(), demand())
     combine <- isTRUE(input$combineProducts) && spec$conduct == "bertrand" && spec$demand_id == "logit"
     this_elast <- if (identical(spec$calibration, "known")) {
       script_literal(input$enterElast)
@@ -159,9 +161,6 @@ mergersTemplateCode <- function(type){
     return(lines)
   }
 
-  indata <- normalize_model_inputs(type, valuesVertical$inputData)
-  if (!nrow(indata)) return(character())
-  spec <- model_spec("Vertical", supply(), demand())
   ref <- function(name) paste0("simdata$`", name, "`")
   data_code <- script_literal(indata)
   data_code <- paste0("simdata <- ", data_code)
