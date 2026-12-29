@@ -51,7 +51,7 @@ test_that("A: actual Shiny session routes pages and recovers from invalid edited
   ct_require_stack()
   app_dir <- dirname(ct_app_file("server.R"))
   shiny::testServer(shiny::shinyAppDir(normalizePath(app_dir)), {
-    edit_grid <- function(id, edited) {
+    edit_grid <- function(id, edited, change_payload = identity) {
       # Send the widget payload through the same conversion as a browser edit.
       widget <- rhandsontable::rhandsontable(edited)$x
       data <- lapply(seq_len(nrow(edited)), function(row) {
@@ -60,7 +60,7 @@ test_that("A: actual Shiny session routes pages and recovers from invalid edited
         })
       })
       payload <- list(data = data, changes = list(event = "afterChange"), params = widget)
-      do.call(session$setInputs, setNames(list(payload), id))
+      do.call(session$setInputs, setNames(list(change_payload(payload)), id))
     }
     session$setInputs(menu = "Horizontal", supply = "Bertrand", supplyTariffs = "Bertrand",
       supplyQuota = "Bertrand", supplyVertical = "Bertrand", demand1 = "logit",
@@ -128,8 +128,16 @@ test_that("A: actual Shiny session routes pages and recovers from invalid edited
     new_quota <- grep("^New", names(quota))
     quota[1, new_quota] <- 75
     quota[3, new_quota] <- NA_real_
+    edit_grid("hotQuota", quota, function(payload) {
+      payload$data[[1L]][[new_quota]] <- "75%"
+      payload
+    })
+    session$setInputs(simulateQuota = 2L, inTabsetQuota = "msgpanelQuota")
+    expect_null(valuesQuota$sim)
+    expect_match(output$errorsQuota, "New quota in row 1")
     edit_grid("hotQuota", quota)
-    session$setInputs(simulateQuota = 2L)
+    expect_type(valuesQuota$inputData[[new_quota]], "double")
+    session$setInputs(simulateQuota = 3L, inTabsetQuota = "respanelQuota")
     expect_null(valuesQuota$msg$error)
     expect_equal(model_result_inputs(valuesQuota$sim)$policyPost, c(75, .75, Inf, Inf))
     expect_equal(quota_output_caps(model_result_inputs(valuesQuota$sim))[["New output cap"]],
@@ -138,6 +146,24 @@ test_that("A: actual Shiny session routes pages and recovers from invalid edited
     expect_lt(post_output[1L], 3000)
     expect_equal(post_output[2L], 22.5, tolerance = 1e-6)
     expect_match(output$quotaOutputCaps, "3000|3,000")
+    quota[2L, new_quota] <- .000075
+    edit_grid("hotQuota", quota)
+    session$setInputs(simulateQuota = 4L)
+    expect_null(valuesQuota$msg$error)
+    expect_match(output$quotaOutputCaps, "0.00225", fixed = TRUE)
+    expect_match(output$quotaOutputCaps, "3000|3,000")
+    for (suffix in c("", "Tariffs", "Quota")) {
+      state <- switch(paste0("page", suffix), page = values,
+                      pageTariffs = valuesTariffs, pageQuota = valuesQuota)
+      note_id <- paste0("overIDText", suffix)
+      expect_match(output[[note_id]], "over-identified")
+      edited <- state$inputData
+      edited[-1L, grep("^Margins", names(edited))] <- NA_real_
+      edit_grid(paste0("hot", suffix), edited)
+      calc_id <- paste0("calcElast", suffix)
+      do.call(session$setInputs, setNames(list("2 or more margins"), calc_id))
+      expect_match(output[[note_id]], "over-identified")
+    }
     session$setInputs(menu = "Vertical", simulateVertical = 1L)
     expect_null(valuesVertical$msg$error)
     expect_true(all(is.finite(unlist(vertical::calcPrices(valuesVertical$sim, pre = FALSE)))))
