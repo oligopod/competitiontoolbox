@@ -3,13 +3,14 @@
 \docType{data}
 \name{sumboxmktCnt_trade}
 \alias{sumboxmktCnt_trade}
-\title{Number of Monte Carlo Simulations Performed in "Summary" Tab for Tariffs}
+\title{Simulation counts by tariff rate and outcome}
 \format{
 A data frame with 24 rows and 3 variables
 \describe{
   \item{Outcome}{Consumer Harm, Domestic Firm Benefit, Foreign Firm Harm, Industry Price Change, Net Domestic Harm, Net Total Harm, Domestic Firm Price Change, Foreign Firm Price Change}
   \item{Cnt}{number of simulated cases with a recorded outcome}
-  \item{tariffThresh}{exact post-tariff rate in percent (10, 20 or 30)}
+  \item{tariffThresh}{Exact post-tariff rate as a percentage of the
+    buyer's price (10, 20 or 30).}
 }
 }
 \source{
@@ -20,13 +21,14 @@ Historical tariff study summaries imported from
 sumboxmktCnt_trade
 }
 \description{
-Counts of simulated cases with a recorded value for each outcome at each
-exact post-tariff rate in the historical tariff study.
+How many cases contribute to the tariff study's consumer harm
+summaries? The 20 percent row counts 1,398,778 simulated cases
+with a recorded consumer harm estimate at that exact rate. Cases
+at the 10 percent rate have their own row. Each count pools models.
 }
 \examples{
-# Count cases with measured consumer harm separately at each tariff rate.
-subset(sumboxmktCnt_trade, Outcome == "Consumer Harm",
-       select = c(tariffThresh, Cnt))
+harm <- subset(sumboxmktCnt_trade, Outcome == "Consumer Harm")
+data.frame(tariffPct = harm$tariffThresh, cases = harm$Cnt)
 }
 \seealso{
 \code{\link{sumboxdata_trade}} for outcome units and boxplot

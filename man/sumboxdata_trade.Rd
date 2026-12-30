@@ -3,7 +3,7 @@
 \docType{data}
 \name{sumboxdata_trade}
 \alias{sumboxdata_trade}
-\title{Box Plot Statistics for "Summary" Tab for Tariffs}
+\title{Tariff outcome distributions by model}
 \format{
 A data frame with 162 rows and 10 variables
 \describe{
@@ -16,7 +16,8 @@ A data frame with 162 rows and 10 variables
   \item{pct25}{25th percentile boxplot line}
   \item{pct50}{50th percentile boxplot line}
   \item{pct75}{75th percentile boxplot line}
-  \item{tariffThresh}{exact post-tariff rate in percent (10, 20 or 30)}
+  \item{tariffThresh}{Exact post-tariff rate as a percentage of the
+    buyer's price (10, 20 or 30).}
 }
 }
 \source{
@@ -27,24 +28,30 @@ Historical tariff study summaries imported from
 sumboxdata_trade
 }
 \description{
-Boxplot statistics by supply model, demand model, outcome and exact
-post-tariff rate. Price changes are in percent relative to the pre-tariff
-baseline. Welfare changes are in simulation monetary units.
+If a tariff takes 20 percent of the buyer's price, how much do
+industry prices rise?
+With Logit demand, the median simulated increase is 3.62 percent under
+Bertrand competition and 0.81 percent under monopolistic competition.
+Each row summarizes one model, outcome and tariff rate. The models
+may cover different markets, so the comparison cannot isolate the
+effect of competition alone.
 }
 \details{
 The corresponding historical
   \href{https://github.com/oligopod/trade/blob/6bc5ca097b9f4b7420aac83775ad695d27ad7c00/R/summary-methods.R}{trade market summary}
-  supplies price changes in percent and welfare in model monetary units.
+  supplies price changes in percent relative to pre-tariff prices and
+  welfare in model monetary units.
   The original import multiplied every outcome by 100. The packaged
   whiskers and quartiles reverse that multiplier. The archived producer
   and simulation inputs were unavailable for rerunning the study, so the
   currency and market-size normalization remain unverified.
 }
 \examples{
-# Compare median industry price changes at exactly a 20\% post-tariff rate.
-subset(sumboxdata_trade,
-       Outcome == "Industry Price Change" & tariffThresh == 20,
-       select = c(Model, pct50))
+prices <- subset(sumboxdata_trade, Outcome == "Industry Price Change" &
+                 tariffThresh == 20 & Demand == "Logit")
+data.frame(model = prices$Model, medianPriceChangePct = round(prices$pct50, 2),
+           lowerQuartilePct = round(prices$pct25, 2),
+           upperQuartilePct = round(prices$pct75, 2))
 }
 \seealso{
 \code{\link{sumboxmktCnt_trade}} for case counts,

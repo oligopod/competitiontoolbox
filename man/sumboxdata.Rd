@@ -29,9 +29,11 @@ Horizontal merger simulation archive
 sumboxdata
 }
 \description{
-Tukey boxplot statistics for simulated horizontal merger outcomes. The
-app's Summary view displays a box for each model at the selected
-outside-share cutoff.
+How much do industry prices rise across simulated mergers? With
+Bertrand competition and Logit demand, the median increase is 2.03
+percent among markets with an outside share of 30 percent or less.
+Each row supplies one boxplot in the app's Summary view for a model,
+outcome and cutoff. Model comparisons may involve different markets.
 }
 \details{
 Price changes are percentages relative to premerger prices.
@@ -49,10 +51,10 @@ Price changes are percentages relative to premerger prices.
   market and reporting filters applied by the Indices view.
 }
 \examples{
-# Compare median industry price changes across models.
-subset(sumboxdata,
-       Outcome == "Industry Price Change (\%)" & shareOutThresh == 30,
-       select = c(Model, pct50))
+prices <- subset(sumboxdata, Outcome == "Industry Price Change (\%)" &
+                 shareOutThresh == 30)
+data.frame(model = prices$Model, medianPriceChangePct = round(prices$pct50, 2),
+           lowerHingePct = round(prices$pct25, 2), upperHingePct = round(prices$pct75, 2))
 }
 \references{
 \insertRef{screen2019}{competitiontoolbox}

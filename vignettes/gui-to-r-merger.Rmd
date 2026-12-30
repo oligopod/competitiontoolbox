@@ -12,27 +12,28 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-If Firm1 buys Firm2, how much will shoppers pay for the same basket
-of products? Would a 4% cut in the marginal cost of Firm1's product
-change the answer?
+Firm1 buys Firm2 and keeps both products. Can a 4% cut in the marginal
+cost of Firm1's product keep shoppers' bills from rising?
 
-Use `competitiontoolbox` to compare merger and trade policy
-counterfactuals with a baseline market. Here we simulate a horizontal
-merger with and without cost savings in the app, then save the R code
-to reproduce and compare both runs. This walkthrough uses
-`competitiontoolbox` alongside `antitrust`.
+| Predicted price change from before the merger | Merger alone | Merger with savings |
+|:---|---:|---:|
+| Firm1's product (Prod1) | +7.26% | +5.16% |
+| Firm2's product (Prod2) | +10.19% | +11.01% |
+| Industry price index | +5.79% | +5.05% |
 
-For a horizontal Logit Bertrand merger, you can combine the merging firms’
-offerings into one product. Leave that option off to keep both products.
+The saving trims the industry price increase by 0.74 percentage points.
+**Prod2 rises more with the saving.** Under Logit demand and
+Bertrand competition the merged firm charges the same dollar markup on
+both products. Lower costs on Prod1 expand the firm's combined share,
+so it raises that markup. Prod2 gets no cost saving to offset it.
 
-For precomputed tariff distributions, open **Numerical Simulations** and
-select **Tariffs**. Use R directly for analyses with coordination, financial
-or antitrustBayes. These packages are outside the app.
+Run both scenarios in `competitiontoolbox`, then reproduce the comparison
+in R with `antitrust`.
 
 ## Open the app and choose the question
 
 If needed, follow the [installation instructions](https://github.com/oligopod/competitiontoolbox#installation)
-in a fresh R session. Launch the app locally:
+in a fresh R session. Launch the app locally.
 
 ```{r launch, eval=FALSE}
 library(competitiontoolbox)
@@ -44,7 +45,7 @@ or Escape when finished.
 The optional hosted app may run a different version from your installed copy.
 
 From **Introduction**, choose **Mergers > Horizontal**. Set these controls
-explicitly, since a browser may retain earlier choices:
+explicitly, since a browser may retain earlier choices.
 
 | Control | Choice |
 |:--|:--|
@@ -56,8 +57,8 @@ explicitly, since a browser may retain earlier choices:
 ## Understand the input rows
 
 Enter or verify the following rows under **Enter Inputs**. Prices and quantities
-use consistent arbitrary units. Margins are proportions of price: .25 means
-25%, not 25 currency units.
+use consistent arbitrary units. A margin of .25 means that 25%
+of the price remains after marginal cost.
 
 ```{r inputs}
 simdata <- data.frame(
@@ -74,20 +75,32 @@ knitr::kable(simdata)
 The default post-merger owners already describe the acquisition. Firm3 owns both
 Prod3 and Prod4 before and after it. Treating those products as separate firms
 would answer a different economic question. Quantities become conditional
-inside-market shares in this Logit example; changing to a revenue-based model
-requires checking its input definitions again.
+inside-market shares in this Logit example.
 
-Click **Simulate**. Inspect **Messages**, then **Diagnostics**, before reading
-**Summary** or **Details**. Calibration fits a common demand system, so the
-fitted margins need not reproduce every supplied margin exactly. Compare the
-input-versus-fit discrepancies before using the result in advice or a report.
-Finite output alone does not certify a good empirical fit.
+### Does a 4% cost cut reverse the price increase?
+
+1. **Merger alone.** Keep both products and leave every cost change at zero.
+   Click **Simulate**. Inspect **Messages** and **Diagnostics**, then
+   choose **Save for comparison** below the equilibrium checks.
+2. **Merger with savings.** Set Prod1's **Post-merger Cost Changes (Proportion)**
+   to `-.04`. Keep all other entries fixed. Click **Simulate**, check the
+   results and save for comparison again.
+3. Open **Compare**. Both runs use the original market as their baseline.
+   Choose **Download CSV** to keep the comparison. To replay each run,
+   copy its **R Code** before changing the inputs.
+
+In **Diagnostics**, each row checks either the baseline (`pre`) or the
+counterfactual (`post`). A `pass` applies only to that check. Investigate any
+`fail` before using the estimates, and read solver warnings in **Messages**.
+Neither `not_run` nor `unavailable` gives a convergence verdict.
+
+Compare the fitted margins with the inputs. Calibration uses one demand
+system for all products, so some margins may fit poorly even when the
+equilibrium checks pass.
 
 ## Reproduce the same market with public R functions
 
-The following is a compact equivalent of this app scenario. The app's **R Code**
-tab includes its own serialized input table and extraction commands; copy that
-whole script for your actual analysis rather than trying to reuse browser state.
+Fit demand and costs once. Start with the merger alone.
 
 ```{r simulate}
 library(antitrust)
@@ -109,13 +122,12 @@ change <- antitrust::counterfactual(
 )
 simres <- antitrust::simulate(fit, change)
 checks <- antitrust::checkEquilibrium(simres)
-knitr::kable(checks, digits = 7)
+with(checks, table(stage, status))
 ```
 
-In **Diagnostics**, each row checks either the baseline (`pre`) or the
-counterfactual (`post`). A `pass` applies only to that check. Investigate any
-`fail` before using the estimates, and read solver warnings in **Messages**.
-Neither `not_run` nor `unavailable` gives a convergence verdict.
+Inspect `checks` to identify the skipped test in both stages. The default
+check skips curvature. Use `level = "full"` to check whether each firm's
+profit is locally concave in its own prices.
 
 ```{r results}
 result <- data.frame(
@@ -147,7 +159,8 @@ equals the average product price change weighted by post-merger inside shares.
 industry <- 100 * antitrust::calcPriceDelta(simres, market = TRUE, index = "paasche")
 basket <- with(result, 100 * (sum(price_post * share_post) /
                               sum(price_pre * share_post) - 1))
-c(industry_price_change_pct = industry, outside_share_post = 1 - sum(result$share_post))
+round(c(industry_price_change_pct = as.numeric(industry),
+        outside_share_post_pct = 100 * (1 - sum(result$share_post))), 2)
 ```
 
 In **Summary**, positive **Consumer Harm** means consumers lose and negative
@@ -157,19 +170,8 @@ revenue. **Elasticities** shows modeled demand responses and **Diagnostics**
 reports calibration and solution checks. The appropriate demand and conduct
 assumptions still depend on the evidence for your market.
 
-### Does a 4% cost cut reverse the price increase?
-
-Save the merger-only run with **Save for comparison** below the equilibrium
-checks. In the input grid, set Prod1's **Post-merger Cost Changes (Proportion)**
-to `-.04` for a 4% reduction in marginal cost. Leave the other rows unchanged
-and click **Simulate**. Each scenario uses the entered pre-merger market as
-its baseline.
-
-Select **Save for comparison** again, then open **Compare** to review the
-merger-only and cost-saving runs. Choose **Download CSV** before ending the
-session to keep the results.
-
-In R, apply the same change to `fit` and compare the two scenarios side by side:
+Now lower Prod1's marginal cost by 4% in the same fitted market.
+Compare both runs with the prices before the merger.
 
 ```{r cost-cut}
 change_cut <- antitrust::counterfactual(
@@ -193,15 +195,14 @@ round(c(merger_only_industry_pct = as.numeric(industry),
 
 ```{r validate-comparisons, include=FALSE}
 stopifnot(isTRUE(all.equal(as.numeric(industry), basket)))
+stopifnot(all(antitrust::checkEquilibrium(simres, level = "full")$status == "pass"))
 stopifnot(all(antitrust::checkEquilibrium(simcut, level = "full")$status == "pass"))
 ```
 
-The 4% marginal cost saving trims Firm1's price increase on Prod1 from
-`r sprintf('%.2f', comparison$merger_only_pct[1])`% to `r sprintf('%.2f', comparison$with_4pct_cut_pct[1])`% and lowers the industry Paasche price increase from `r sprintf('%.2f', industry)`%
-to `r sprintf('%.2f', industry_cut)`%, but it **reverses neither**. Under flat Logit demand the merged
-firm charges a common markup over marginal cost across Prod1 and Prod2;
-Prod1's lower price expands their combined share slightly, nudging Prod2's
-price increase up from `r sprintf('%.2f', comparison$merger_only_pct[2])`% to `r sprintf('%.2f', comparison$with_4pct_cut_pct[2])`%.
+The industry index prices each scenario's own postmerger basket. The
+saving also reduces the price increases on both of Firm3's products,
+from `r sprintf('%.2f', comparison$merger_only_pct[3])`% to
+`r sprintf('%.2f', comparison$with_4pct_cut_pct[3])`%.
 
 ## Save and replay your analysis
 
@@ -209,14 +210,14 @@ After each edit, click **Simulate** again. **R Code** shows the last successful
 run on that page and clears if the next simulation fails. Open **R Code**, copy **all** the text, paste it into a plain text file named
 `merger-example.R`, and save it locally. The script defines `simdata`, constructs the selected
 model, calibrates `fit`, and computes `simres` without Shiny reactive objects.
-Append this provenance line to the saved script:
+Record the R and package versions at the end of the saved script.
 
 ```{r provenance, eval=FALSE}
 sessionInfo()
 ```
 
 Run the saved file in a fresh R session, including from a directory outside the
-package checkout:
+package checkout.
 
 ```{bash replay, eval=FALSE}
 Rscript --vanilla /path/to/merger-example.R
@@ -230,17 +231,18 @@ copy its updated **R Code** as well.
 
 If the script fails, first check the **Messages** tab, your installed package
 versions, and that you copied the complete script. If a warning concerns fit,
-inspect the supplied margins and elasticity; changing the model is a substantive
-assumption, not a formatting fix.
+inspect the supplied margins and elasticity before changing the model.
 
 ## Continue with the relevant economic guide
 
-The app's **Numerical Simulations** tabs browse stored research summaries and
-figures. They do not launch a fresh Monte Carlo study for your current inputs.
-See @screen2019 and @sheuTaragin2021
-for those studies.
+Under **Numerical Simulations**, the merger and tariff tabs show stored
+results from @screen2019 and @sheuTaragin2021. Editing the input grid
+leaves those distributions unchanged. Use R directly for `coordination`,
+`financial` or `antitrustBayes`.
 
-For a script-based horizontal workflow, read
+To explore a different scenario, the horizontal Logit Bertrand model also
+lets you combine the merging firms' offerings into one product. For a
+script-based horizontal workflow, read
 [antitrust's Workflow](https://oligopod.github.io/antitrust/articles/Workflow.html).
 For [vertical mergers](https://oligopod.github.io/vertical/articles/linked-supply-chain-merger.html),
 the grid supplies shares without a total market size. Treat welfare figures

@@ -24,8 +24,11 @@ Horizontal merger simulation archive
 indicboxmktCnt
 }
 \description{
-Number of simulated cases eligible for each index in the app's
-Indices view, pooled across supply and demand models.
+How many simulated mergers enter each screen? At the 30 percent
+outside-share cutoff, the app's Indices view counts 109,279 cases
+for upward pricing pressure (UPP) and 96,416 for the postmerger
+Herfindahl-Hirschman Index (HHI). Each row pools models for one
+index. The same merger can enter several screens.
 }
 \details{
 The historical generation script used a strict outside-share
@@ -35,8 +38,8 @@ The historical generation script used a strict outside-share
   at a cutoff requires the original case-level inputs.
 }
 \examples{
-# Historical variation in sample size by index at the 30\% cutoff.
-subset(indicboxmktCnt, shareOutThresh == 30, select = c(Cut_type, Cnt))
+counts <- subset(indicboxmktCnt, shareOutThresh == 30)
+data.frame(index = counts$Cut_type, eligibleMergers = counts$Cnt)
 }
 \references{
 \insertRef{screen2019}{competitiontoolbox}
