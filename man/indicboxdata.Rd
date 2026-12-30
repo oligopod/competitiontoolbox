@@ -34,9 +34,12 @@ Horizontal merger simulation archive
 indicboxdata
 }
 \description{
-Tukey boxplot statistics for industry price changes, expressed in percent
-relative to premerger prices. Each row summarizes cases in one index bin
-for the Indices view of the app's horizontal merger simulations.
+Do larger upward pricing pressure (UPP) scores predict larger price
+increases? Among simulated markets with outside shares up to 30 percent,
+the median industry price increase rises from 0.13 percent in the lowest
+UPP group to 12.46 percent in the highest. Each row summarizes one group
+for the Indices view in the app. The boxplots pool different markets
+and models, so the median need not describe an individual deal.
 }
 \details{
 The generation script keeps simulations flagged as valid
@@ -48,10 +51,14 @@ The generation script keeps simulations flagged as valid
   construction and units of the Harm2nd measure.
 }
 \examples{
-# Median and hinges for pooled UPP bins at a 30\% outside-share cutoff.
-subset(indicboxdata,
+bins <- subset(indicboxdata,
        Cut_type == "UPP" & Supply == "Pooled" & shareOutThresh == 30,
        select = c(Cut_value, pct25, pct50, pct75))
+# Order the intervals by their numerical lower limits.
+lower <- as.numeric(sub(",.*", "", substring(as.character(bins$Cut_value), 2)))
+bins <- bins[order(lower), ]
+data.frame(uppGroup = bins$Cut_value, medianPriceChangePct = round(bins$pct50, 2),
+           lowerHingePct = round(bins$pct25, 2), upperHingePct = round(bins$pct75, 2))
 }
 \references{
 \insertRef{screen2019}{competitiontoolbox}
