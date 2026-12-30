@@ -52,11 +52,8 @@
 
 #' Historical simulation counts by horizontal merger index
 #'
-#' How many simulated mergers enter each screen? At the 30 percent
-#' outside-share cutoff, the app's Indices view counts 109,279 cases
-#' for upward pricing pressure (UPP) and 96,416 for the postmerger
-#' Herfindahl-Hirschman Index (HHI). Each row pools models for one
-#' index. The same merger can enter several screens.
+#' These historical counts show how many simulations qualified for each
+#' merger screen. Different screens can cover different markets.
 #'
 #' @format A data frame with 36 rows and 3 variables.
 #' \describe{
@@ -68,11 +65,14 @@
 #'   \item{shareOutThresh}{Cumulative outside-share cutoff in percent
 #'     (20, 30, 40, 50, 60 or 70).}
 #' }
-#' @details The historical generation script used a strict outside-share
-#'   comparison for these counts. The boxplots included cases at the cutoff.
-#'   The current script uses the inclusive rule for both. The packaged counts
-#'   are the historical totals. Verifying how many cases, if any, lie exactly
-#'   at a cutoff requires the original case-level inputs.
+#' @details Counts are pooled over models. Each index requires an assigned
+#'   bin, so it can use a different subset of the archived simulations.
+#'   At the 30 percent outside-share cutoff, HHI has 12,863 fewer binned
+#'   cases than UPP. The archived case-level values are unavailable, so
+#'   the reason individual cases have no HHI bin cannot be determined
+#'   from these data. A case can contribute to multiple indices.
+#'   The archived counts excluded cases exactly at the outside-share cutoff,
+#'   while the boxplots included them. The number of such cases is unknown.
 #' @source Horizontal merger simulation archive
 #'   \code{data-raw/results.RData}, summarized by \code{data-raw/ctdata.R}.
 #' @references \insertRef{screen2019}{competitiontoolbox}
@@ -80,7 +80,7 @@
 #'   \code{\link{sumboxmktCnt}} for counts by outcome.
 #' @examples
 #' counts <- subset(indicboxmktCnt, shareOutThresh == 30)
-#' data.frame(index = counts$Cut_type, eligibleMergers = counts$Cnt)
+#' setNames(counts$Cnt, counts$Cut_type)[c("UPP", "HHI")]
 "indicboxmktCnt"
 
 
@@ -135,11 +135,12 @@
 
 #' Simulation counts by horizontal merger outcome
 #'
-#' How many simulated mergers have a recorded consumer harm estimate?
-#' The app's Summary view pools supply and demand models. The 141,109
-#' cases with outside shares up to 30 percent include the 67,866 cases
-#' up to 20 percent. Each row is a cumulative count for one outcome.
-#' Adding rows would count some mergers more than once.
+#' These counts accompany the Summary view in the app and pool supply and
+#' demand models. Compare adjacent rows for the same outcome to see how
+#' relaxing the outside-share cutoff expands the sample. The count for
+#' consumer harm rises from 67,866 to 141,109 when the cutoff rises from 20
+#' to 30 percent. Adding two cumulative counts double-counts the cases
+#' eligible at the lower cutoff.
 #'
 #' @format A data frame with 30 rows and 3 variables.
 #' \describe{
@@ -156,8 +157,10 @@
 #' @seealso \code{\link{sumboxdata}} for outcome units and boxplot statistics,
 #'   \code{\link{indicboxmktCnt}} for counts after index-specific filters.
 #' @examples
-#' harm <- subset(sumboxmktCnt, Outcome == "Consumer Harm ($)")
-#' data.frame(maxOutsideSharePct = harm$shareOutThresh, cases = harm$Cnt)
+#' harm <- subset(sumboxmktCnt, Outcome == "Consumer Harm ($)" &
+#'                  shareOutThresh %in% c(20, 30))
+#' harm <- harm[order(harm$shareOutThresh), ]
+#' transform(harm, cases_added_at_30 = c(NA_integer_, diff(Cnt)))
 "sumboxmktCnt"
 
 
@@ -179,39 +182,36 @@
 #'   \item{Supply}{Cournot, Bertrand, Auction2nd, Bargaining, Monopolistic Competition}
 #'   \item{high_wisk}{upper boxplot whisker}
 #'   \item{low_wisk}{lower boxplot whisker}
-#'   \item{pct25}{25th percentile boxplot line}
-#'   \item{pct50}{50th percentile boxplot line}
-#'   \item{pct75}{75th percentile boxplot line}
+#'   \item{pct25}{Lower hinge (approximately the first quartile)}
+#'   \item{pct50}{Median}
+#'   \item{pct75}{Upper hinge (approximately the third quartile)}
 #'   \item{tariffThresh}{Exact post-tariff rate as a percentage of the
 #'     buyer's price (10, 20 or 30).}
 #' }
-#' @source Historical tariff study summaries imported from
-#'   \code{moncombert/data/results.RData} by \code{data-raw/ctdata.R}.
-#' @details The corresponding historical
-#'   \href{https://github.com/oligopod/trade/blob/6bc5ca097b9f4b7420aac83775ad695d27ad7c00/R/summary-methods.R}{trade market summary}
-#'   supplies price changes in percent relative to pre-tariff prices and
-#'   welfare in model monetary units.
-#'   The original import multiplied every outcome by 100. The packaged
-#'   whiskers and quartiles reverse that multiplier. The archived producer
-#'   and simulation inputs were unavailable for rerunning the study, so the
-#'   currency and market-size normalization remain unverified.
+#' @source Historical tariff simulations from
+#'   \code{moncombert/data/results.RData}, summarized by \code{data-raw/ctdata.R}.
+#' @references \insertRef{tariffSummaryImport}{competitiontoolbox}
+#' @details Price changes are percentages relative to pre-tariff prices.
+#'   Welfare is in the original simulation's monetary units. The archive
+#'   is unavailable to verify the currency and market-size normalization.
+#'   The box statistics use \code{\link[grDevices]{boxplot.stats}}.
 #' @seealso \code{\link{sumboxmktCnt_trade}} for case counts,
 #'   \code{\link{sumboxdata}} for horizontal merger outcome distributions.
 #' @examples
 #' prices <- subset(sumboxdata_trade, Outcome == "Industry Price Change" &
 #'                  tariffThresh == 20 & Demand == "Logit")
 #' data.frame(model = prices$Model, medianPriceChangePct = round(prices$pct50, 2),
-#'            lowerQuartilePct = round(prices$pct25, 2),
-#'            upperQuartilePct = round(prices$pct75, 2))
+#'            lowerHingePct = round(prices$pct25, 2),
+#'            upperHingePct = round(prices$pct75, 2))
 "sumboxdata_trade"
 
 
 #' Simulation counts by tariff rate and outcome
 #'
-#' How many cases contribute to the tariff study's consumer harm
-#' summaries? The 20 percent row counts 1,398,778 simulated cases
-#' with a recorded consumer harm estimate at that exact rate. Cases
-#' at the 10 percent rate have their own row. Each count pools models.
+#' These counts accompany Tariffs under Numerical Simulations in the app.
+#' Each count pools models with a recorded outcome at one exact tariff rate.
+#' Use it to read the coverage of a distribution at that rate. An outcome
+#' can have a different count at another rate.
 #'
 #' @format A data frame with 24 rows and 3 variables
 #' \describe{
@@ -222,9 +222,10 @@
 #' }
 #' @source Historical tariff study summaries imported from
 #'   \code{moncombert/data/results.RData} by \code{data-raw/ctdata.R}.
+#' @references \insertRef{tariffSummaryImport}{competitiontoolbox}
 #' @seealso \code{\link{sumboxdata_trade}} for outcome units and boxplot
 #'   statistics, \code{\link{sumboxmktCnt}} for horizontal merger counts.
 #' @examples
-#' harm <- subset(sumboxmktCnt_trade, Outcome == "Consumer Harm")
-#' data.frame(tariffPct = harm$tariffThresh, cases = harm$Cnt)
+#' at_twenty <- subset(sumboxmktCnt_trade, tariffThresh == 20)
+#' at_twenty[, c("Outcome", "Cnt")]
 "sumboxmktCnt_trade"

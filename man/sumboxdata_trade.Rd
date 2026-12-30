@@ -13,16 +13,16 @@ A data frame with 162 rows and 10 variables
   \item{Supply}{Cournot, Bertrand, Auction2nd, Bargaining, Monopolistic Competition}
   \item{high_wisk}{upper boxplot whisker}
   \item{low_wisk}{lower boxplot whisker}
-  \item{pct25}{25th percentile boxplot line}
-  \item{pct50}{50th percentile boxplot line}
-  \item{pct75}{75th percentile boxplot line}
+  \item{pct25}{Lower hinge (approximately the first quartile)}
+  \item{pct50}{Median}
+  \item{pct75}{Upper hinge (approximately the third quartile)}
   \item{tariffThresh}{Exact post-tariff rate as a percentage of the
     buyer's price (10, 20 or 30).}
 }
 }
 \source{
-Historical tariff study summaries imported from
-  \code{moncombert/data/results.RData} by \code{data-raw/ctdata.R}.
+Historical tariff simulations from
+  \code{moncombert/data/results.RData}, summarized by \code{data-raw/ctdata.R}.
 }
 \usage{
 sumboxdata_trade
@@ -37,21 +37,20 @@ may cover different markets, so the comparison cannot isolate the
 effect of competition alone.
 }
 \details{
-The corresponding historical
-  \href{https://github.com/oligopod/trade/blob/6bc5ca097b9f4b7420aac83775ad695d27ad7c00/R/summary-methods.R}{trade market summary}
-  supplies price changes in percent relative to pre-tariff prices and
-  welfare in model monetary units.
-  The original import multiplied every outcome by 100. The packaged
-  whiskers and quartiles reverse that multiplier. The archived producer
-  and simulation inputs were unavailable for rerunning the study, so the
-  currency and market-size normalization remain unverified.
+Price changes are percentages relative to pre-tariff prices.
+  Welfare is in the original simulation's monetary units. The archive
+  is unavailable to verify the currency and market-size normalization.
+  The box statistics use \code{\link[grDevices]{boxplot.stats}}.
 }
 \examples{
 prices <- subset(sumboxdata_trade, Outcome == "Industry Price Change" &
                  tariffThresh == 20 & Demand == "Logit")
 data.frame(model = prices$Model, medianPriceChangePct = round(prices$pct50, 2),
-           lowerQuartilePct = round(prices$pct25, 2),
-           upperQuartilePct = round(prices$pct75, 2))
+           lowerHingePct = round(prices$pct25, 2),
+           upperHingePct = round(prices$pct75, 2))
+}
+\references{
+\insertRef{tariffSummaryImport}{competitiontoolbox}
 }
 \seealso{
 \code{\link{sumboxmktCnt_trade}} for case counts,

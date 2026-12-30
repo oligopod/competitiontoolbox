@@ -24,22 +24,22 @@ Horizontal merger simulation archive
 indicboxmktCnt
 }
 \description{
-How many simulated mergers enter each screen? At the 30 percent
-outside-share cutoff, the app's Indices view counts 109,279 cases
-for upward pricing pressure (UPP) and 96,416 for the postmerger
-Herfindahl-Hirschman Index (HHI). Each row pools models for one
-index. The same merger can enter several screens.
+These historical counts show how many simulations qualified for each
+merger screen. Different screens can cover different markets.
 }
 \details{
-The historical generation script used a strict outside-share
-  comparison for these counts. The boxplots included cases at the cutoff.
-  The current script uses the inclusive rule for both. The packaged counts
-  are the historical totals. Verifying how many cases, if any, lie exactly
-  at a cutoff requires the original case-level inputs.
+Counts are pooled over models. Each index requires an assigned
+  bin, so it can use a different subset of the archived simulations.
+  At the 30 percent outside-share cutoff, HHI has 12,863 fewer binned
+  cases than UPP. The archived case-level values are unavailable, so
+  the reason individual cases have no HHI bin cannot be determined
+  from these data. A case can contribute to multiple indices.
+  The archived counts excluded cases exactly at the outside-share cutoff,
+  while the boxplots included them. The number of such cases is unknown.
 }
 \examples{
 counts <- subset(indicboxmktCnt, shareOutThresh == 30)
-data.frame(index = counts$Cut_type, eligibleMergers = counts$Cnt)
+setNames(counts$Cnt, counts$Cut_type)[c("UPP", "HHI")]
 }
 \references{
 \insertRef{screen2019}{competitiontoolbox}

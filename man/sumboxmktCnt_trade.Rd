@@ -21,14 +21,17 @@ Historical tariff study summaries imported from
 sumboxmktCnt_trade
 }
 \description{
-How many cases contribute to the tariff study's consumer harm
-summaries? The 20 percent row counts 1,398,778 simulated cases
-with a recorded consumer harm estimate at that exact rate. Cases
-at the 10 percent rate have their own row. Each count pools models.
+These counts accompany Tariffs under Numerical Simulations in the app.
+Each count pools models with a recorded outcome at one exact tariff rate.
+Use it to read the coverage of a distribution at that rate. An outcome
+can have a different count at another rate.
 }
 \examples{
-harm <- subset(sumboxmktCnt_trade, Outcome == "Consumer Harm")
-data.frame(tariffPct = harm$tariffThresh, cases = harm$Cnt)
+at_twenty <- subset(sumboxmktCnt_trade, tariffThresh == 20)
+at_twenty[, c("Outcome", "Cnt")]
+}
+\references{
+\insertRef{tariffSummaryImport}{competitiontoolbox}
 }
 \seealso{
 \code{\link{sumboxdata_trade}} for outcome units and boxplot

@@ -23,15 +23,18 @@ Horizontal merger simulation archive
 sumboxmktCnt
 }
 \description{
-How many simulated mergers have a recorded consumer harm estimate?
-The app's Summary view pools supply and demand models. The 141,109
-cases with outside shares up to 30 percent include the 67,866 cases
-up to 20 percent. Each row is a cumulative count for one outcome.
-Adding rows would count some mergers more than once.
+These counts accompany the Summary view in the app and pool supply and
+demand models. Compare adjacent rows for the same outcome to see how
+relaxing the outside-share cutoff expands the sample. The count for
+consumer harm rises from 67,866 to 141,109 when the cutoff rises from 20
+to 30 percent. Adding two cumulative counts double-counts the cases
+eligible at the lower cutoff.
 }
 \examples{
-harm <- subset(sumboxmktCnt, Outcome == "Consumer Harm ($)")
-data.frame(maxOutsideSharePct = harm$shareOutThresh, cases = harm$Cnt)
+harm <- subset(sumboxmktCnt, Outcome == "Consumer Harm ($)" &
+                 shareOutThresh \%in\% c(20, 30))
+harm <- harm[order(harm$shareOutThresh), ]
+transform(harm, cases_added_at_30 = c(NA_integer_, diff(Cnt)))
 }
 \references{
 \insertRef{screen2019}{competitiontoolbox}
