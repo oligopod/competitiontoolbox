@@ -3,24 +3,46 @@
 \docType{data}
 \name{indicboxmktCnt}
 \alias{indicboxmktCnt}
-\title{Number of Monte Carlo Simulations Performed in "Indices" Tab}
+\title{Historical simulation counts by horizontal merger index}
 \format{
-A data frame with 36 rows and 3 variables
+A data frame with 36 rows and 3 variables.
 \describe{
-  \item{Cut_type}{Firm Count, HHI, Delta HHI, UPP, CMCR, Harm2nd}
-  \item{Cnt}{number of horizontal merger simulations}
-  \item{shareOutThresh}{outside share threshold in percent (20--70)}
+  \item{Cut_type}{Firm Count, HHI, Delta HHI, UPP, CMCR, Harm2nd.
+    See \code{\link{indicboxdata}} for their meanings.}
+  \item{Cnt}{Number of cases with an index bin among the simulations
+    flagged as valid antitrust markets and eligible for historical
+    Hart-Scott-Rodino reporting.}
+  \item{shareOutThresh}{Cumulative outside-share cutoff in percent
+    (20, 30, 40, 50, 60 or 70).}
 }
+}
+\source{
+Horizontal merger simulation archive
+  \code{data-raw/results.RData}, summarized by \code{data-raw/ctdata.R}.
 }
 \usage{
 indicboxmktCnt
 }
 \description{
-A dataset containing the information necessary to calculate the number of merger
-simulations used to generate the plots for the "Indices" tab of "Numerical Simulations" for
-Horizontal Mergers based on the index of interest.
+Number of simulated cases eligible for each index in the app's
+Indices view, pooled across supply and demand models.
+}
+\details{
+The historical generation script used a strict outside-share
+  comparison for these counts. The boxplots included cases at the cutoff.
+  The current script uses the inclusive rule for both. The packaged counts
+  are the historical totals. Verifying how many cases, if any, lie exactly
+  at a cutoff requires the original case-level inputs.
+}
+\examples{
+# Historical variation in sample size by index at the 30\% cutoff.
+subset(indicboxmktCnt, shareOutThresh == 30, select = c(Cut_type, Cnt))
 }
 \references{
 \insertRef{screen2019}{competitiontoolbox}
+}
+\seealso{
+\code{\link{indicboxdata}} for the boxplot statistics,
+  \code{\link{sumboxmktCnt}} for counts by outcome.
 }
 \keyword{datasets}

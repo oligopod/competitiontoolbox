@@ -58,14 +58,16 @@ Use `install_ioverse()` for all seven packages. Restart R before updating loaded
 library(competitiontoolbox)
 ct_shiny()
 ```
-This will open the `competitiontoolbox` web interface and the user will be greeted by the **Introduction** tab. Users may proceed to the **Mergers**, **Trade**, **Numerical Simulations**, or **Other Resources** tabs. All tabs are self-contained and provide directions on how to proceed.
+This will open the `competitiontoolbox` web interface and the user will be greeted by the **Introduction** tab. Users may proceed to the **Mergers**, **Trade**, **Numerical Simulations**, **Compare**, or **Other Resources** tabs. All tabs are self-contained and provide directions on how to proceed.
 
 Click **Simulate** after editing the grid. Inspect **Messages** and
 **Diagnostics**. The latter includes equilibrium checks for the baseline and
 the simulated market. A skipped or unavailable check provides no verdict.
 **R Code** captures the last successful run with `model_spec()`,
 `calibrate_model()`, `counterfactual()` and `simulate()`. Copy the whole script
-to replay it in a fresh R session.
+to replay it in a fresh R session. Select **Save for comparison** below the
+equilibrium checks for each run you want to keep. Open **Compare** to review
+the saved runs in one table or choose **Download CSV** to keep a copy.
 
 Follow [From a merger question to reproducible R code](vignettes/gui-to-r-merger.Rmd) for a short walkthrough: verify inputs, inspect diagnostics, interpret a result, and save the copied **R Code** as a standalone script.
 

@@ -1,77 +1,149 @@
-
-#' Box Plot Statistics for "Indices" Tab
+#' Industry price changes by horizontal merger index
 #'
-#' A dataset containing the summary statistics necessary to make boxplots according to supply, demand,
-#' and percent of outside share for horizontal mergers. This allows for examination of the
-#' relationship between industry price changes and commonly used merger indices.
+#' Tukey boxplot statistics for industry price changes, expressed in percent
+#' relative to premerger prices. Each row summarizes cases in one index bin
+#' for the Indices view of the app's horizontal merger simulations.
 #'
-#' @format A data frame with 2,652 rows and 10 variables
+#' @format A data frame with 2,652 rows and 10 variables.
 #' \describe{
-#'   \item{Cut_type}{Firm Count, HHI, Delta HHI, UPP, CMCR, Harm2nd}
-#'   \item{Cut_value}{axis units depending on Cut_type}
-#'   \item{shareOutThresh}{outside share threshold in percent (20--70)}
-#'   \item{Supply}{Pooled, bertrand, cournot, auction, bargaining}
-#'   \item{Demand}{Pooled, log, logit, aids, ces, linear}
-#'   \item{high_wisk}{upper boxplot whisker}
-#'   \item{low_wisk}{lower boxplot whisker}
-#'   \item{pct25}{25th percentile boxplot line}
-#'   \item{pct50}{50th percentile boxplot line}
-#'   \item{pct75}{75th percentile boxplot line}
+#'   \item{Cut_type}{Premerger firm count, postmerger Herfindahl-Hirschman
+#'     Index (HHI), change in HHI (Delta HHI), upward pricing pressure (UPP),
+#'     compensating marginal cost reduction (CMCR), or the historical
+#'     screening measure Harm2nd (the archive's \code{harm_2ndcut}).}
+#'   \item{Cut_value}{Exact number of firms for Firm Count. Other indices
+#'     use bins on their own scales. A label such as \code{"[0,0.6)"}
+#'     includes 0 and excludes 0.6.}
+#'   \item{shareOutThresh}{Cumulative upper bound on the premerger outside
+#'     share, in percent (20, 30, 40, 50, 60 or 70). A value of 30
+#'     includes cases with outside shares at or below 30 percent.}
+#'   \item{Supply}{Pooled, bertrand, cournot, auction, bargaining.}
+#'   \item{Demand}{Pooled, log, logit, aids, ces, linear.}
+#'   \item{high_wisk}{Upper whisker.}
+#'   \item{low_wisk}{Lower whisker.}
+#'   \item{pct25}{Lower hinge (approximately the first quartile).}
+#'   \item{pct50}{Median.}
+#'   \item{pct75}{Upper hinge (approximately the third quartile).}
 #' }
+#' @details The generation script keeps simulations flagged as valid
+#'   antitrust markets and eligible for Hart-Scott-Rodino reporting in the
+#'   historical study. It excludes cases without a bin for the selected
+#'   index and calls \code{\link[grDevices]{boxplot.stats}} on the recorded
+#'   price changes. Pooled rows combine supply and demand models.
+#'   The original case-level inputs are unavailable to verify the
+#'   construction and units of the Harm2nd measure.
+#' @source Horizontal merger simulation archive
+#'   \code{data-raw/results.RData}, summarized by \code{data-raw/ctdata.R}.
 #' @references \insertRef{screen2019}{competitiontoolbox}
+#' @seealso \code{\link{indicboxmktCnt}} for the historical counts,
+#'   \code{\link{sumboxdata}} for distributions by outcome and model.
+#' @examples
+#' # Median and hinges for pooled UPP bins at a 30% outside-share cutoff.
+#' subset(indicboxdata,
+#'        Cut_type == "UPP" & Supply == "Pooled" & shareOutThresh == 30,
+#'        select = c(Cut_value, pct25, pct50, pct75))
 "indicboxdata"
 
-#' Number of Monte Carlo Simulations Performed in "Indices" Tab
+#' Historical simulation counts by horizontal merger index
 #'
-#' A dataset containing the information necessary to calculate the number of merger
-#' simulations used to generate the plots for the "Indices" tab of "Numerical Simulations" for
-#' Horizontal Mergers based on the index of interest.
+#' Number of simulated cases eligible for each index in the app's
+#' Indices view, pooled across supply and demand models.
 #'
-#' @format A data frame with 36 rows and 3 variables
+#' @format A data frame with 36 rows and 3 variables.
 #' \describe{
-#'   \item{Cut_type}{Firm Count, HHI, Delta HHI, UPP, CMCR, Harm2nd}
-#'   \item{Cnt}{number of horizontal merger simulations}
-#'   \item{shareOutThresh}{outside share threshold in percent (20--70)}
+#'   \item{Cut_type}{Firm Count, HHI, Delta HHI, UPP, CMCR, Harm2nd.
+#'     See \code{\link{indicboxdata}} for their meanings.}
+#'   \item{Cnt}{Number of cases with an index bin among the simulations
+#'     flagged as valid antitrust markets and eligible for historical
+#'     Hart-Scott-Rodino reporting.}
+#'   \item{shareOutThresh}{Cumulative outside-share cutoff in percent
+#'     (20, 30, 40, 50, 60 or 70).}
 #' }
+#' @details The historical generation script used a strict outside-share
+#'   comparison for these counts. The boxplots included cases at the cutoff.
+#'   The current script uses the inclusive rule for both. The packaged counts
+#'   are the historical totals. Verifying how many cases, if any, lie exactly
+#'   at a cutoff requires the original case-level inputs.
+#' @source Horizontal merger simulation archive
+#'   \code{data-raw/results.RData}, summarized by \code{data-raw/ctdata.R}.
 #' @references \insertRef{screen2019}{competitiontoolbox}
+#' @seealso \code{\link{indicboxdata}} for the boxplot statistics,
+#'   \code{\link{sumboxmktCnt}} for counts by outcome.
+#' @examples
+#' # Historical variation in sample size by index at the 30% cutoff.
+#' subset(indicboxmktCnt, shareOutThresh == 30, select = c(Cut_type, Cnt))
 "indicboxmktCnt"
 
 
-#' Box Plot Statistics for "Summary" Tab for Horizontal Mergers
+#' Horizontal merger outcome distributions by model
 #'
-#' A dataset containing the summary statistics necessary to make boxplots according to supply, demand,
-#' and percent of outside share for horizontal mergers so as to examine the
-#' distribution of outcomes.
+#' Tukey boxplot statistics for simulated horizontal merger outcomes. The
+#' app's Summary view displays a box for each model at the selected
+#' outside-share cutoff.
 #'
-#' @format A data frame with 210 rows and 10 variables
+#' @format A data frame with 210 rows and 10 variables.
 #' \describe{
-#'   \item{Demand}{log, logit, aids, ces, linear}
-#'   \item{Model}{cournot:log, cournot:linear, bertrand:aids, bertrand:logit, bertrand:ces, auction:logit, bargaining:logit}
-#'   \item{Outcome}{Industry Price Change (%), Merging Party Price Change (%), Consumer Harm ($), Producer Benefit ($), Net Harm ($)}
-#'   \item{Supply}{bertrand, cournot, auction, bargaining}
-#'   \item{high_wisk}{upper boxplot whisker}
-#'   \item{low_wisk}{lower boxplot whisker}
-#'   \item{pct25}{25th percentile boxplot line}
-#'   \item{pct50}{50th percentile boxplot line}
-#'   \item{pct75}{75th percentile boxplot line}
-#'   \item{shareOutThresh}{outside share threshold in percent (20--70) }
+#'   \item{Demand}{log, logit, aids, ces, linear.}
+#'   \item{Model}{Supply and demand pair, for example \code{"bertrand:logit"}.}
+#'   \item{Outcome}{Industry Price Change (%), Merging Party Price Change (%),
+#'     Consumer Harm ($), Producer Benefit ($), Net Harm ($).}
+#'   \item{Supply}{bertrand, cournot, auction, bargaining.}
+#'   \item{high_wisk}{Upper whisker.}
+#'   \item{low_wisk}{Lower whisker.}
+#'   \item{pct25}{Lower hinge (approximately the first quartile).}
+#'   \item{pct50}{Median.}
+#'   \item{pct75}{Upper hinge (approximately the third quartile).}
+#'   \item{shareOutThresh}{Cumulative upper bound on the premerger outside
+#'     share, in percent (20, 30, 40, 50, 60 or 70).}
 #' }
+#' @details Price changes are percentages relative to premerger prices.
+#'   Consumer harm and producer benefit use the study's simulation
+#'   monetary units, labeled \code{$} in the archive. Net harm equals
+#'   consumer harm minus producer benefit. The 2019 study sets the
+#'   acquiring firm's revenues to 168.8 million US dollars to infer
+#'   market size and reports welfare in millions of US dollars. The
+#'   import preserves the archive's values. The original simulation
+#'   inputs are unavailable to verify the exact scale of the packaged
+#'   monetary series.
+#'
+#'   Each box uses cases with a recorded value and outside share at or below
+#'   the cutoff. The Summary view draws on cases before the antitrust
+#'   market and reporting filters applied by the Indices view.
+#' @source Horizontal merger simulation archive
+#'   \code{data-raw/results.RData}, summarized by \code{data-raw/ctdata.R}.
 #' @references \insertRef{screen2019}{competitiontoolbox}
+#' @seealso \code{\link{sumboxmktCnt}} for case counts,
+#'   \code{\link{indicboxdata}} for price change distributions by index.
+#' @examples
+#' # Compare median industry price changes across models.
+#' subset(sumboxdata,
+#'        Outcome == "Industry Price Change (%)" & shareOutThresh == 30,
+#'        select = c(Model, pct50))
 "sumboxdata"
 
 
-#' Number of Monte Carlo Simulations Performed in "Summary" Tab for Horizontal Mergers
+#' Simulation counts by horizontal merger outcome
 #'
-#' A dataset containing the information necessary to calculate the number of merger
-#' simulations used to generate the plots for the Summary tab of Numerical Simulations for Horizontal Mergers.
+#' Counts of cases with a recorded outcome in the app's Summary view,
+#' pooled across supply and demand models.
 #'
-#' @format A data frame with 30 rows and 3 variables
+#' @format A data frame with 30 rows and 3 variables.
 #' \describe{
-#'   \item{Outcome}{Industry Price Change (%), Merging Party Price Change (%), Consumer Harm ($), Producer Benefit ($), Net Harm ($)}
-#'   \item{Cnt}{number of horizontal merger simulations}
-#'   \item{shareOutThresh}{outside share threshold in percent (20--70)}
+#'   \item{Outcome}{Industry Price Change (%), Merging Party Price Change (%),
+#'     Consumer Harm ($), Producer Benefit ($), Net Harm ($).}
+#'   \item{Cnt}{Number of cases with a recorded value for the outcome.}
+#'   \item{shareOutThresh}{Cumulative upper bound on the premerger outside
+#'     share, in percent (20, 30, 40, 50, 60 or 70). A case can appear
+#'     at multiple cutoffs or for multiple outcomes.}
 #' }
+#' @source Horizontal merger simulation archive
+#'   \code{data-raw/results.RData}, summarized by \code{data-raw/ctdata.R}.
 #' @references \insertRef{screen2019}{competitiontoolbox}
+#' @seealso \code{\link{sumboxdata}} for outcome units and boxplot statistics,
+#'   \code{\link{indicboxmktCnt}} for counts after index-specific filters.
+#' @examples
+#' # Track the count as the outside-share cutoff rises.
+#' subset(sumboxmktCnt, Outcome == "Consumer Harm ($)",
+#'        select = c(shareOutThresh, Cnt))
 "sumboxmktCnt"
 
 
@@ -103,6 +175,13 @@
 #'   whiskers and quartiles reverse that multiplier. The archived producer
 #'   and simulation inputs were unavailable for rerunning the study, so the
 #'   currency and market-size normalization remain unverified.
+#' @seealso \code{\link{sumboxmktCnt_trade}} for case counts,
+#'   \code{\link{sumboxdata}} for horizontal merger outcome distributions.
+#' @examples
+#' # Compare median industry price changes at exactly a 20% post-tariff rate.
+#' subset(sumboxdata_trade,
+#'        Outcome == "Industry Price Change" & tariffThresh == 20,
+#'        select = c(Model, pct50))
 "sumboxdata_trade"
 
 
@@ -119,4 +198,10 @@
 #' }
 #' @source Historical tariff study summaries imported from
 #'   \code{moncombert/data/results.RData} by \code{data-raw/ctdata.R}.
+#' @seealso \code{\link{sumboxdata_trade}} for outcome units and boxplot
+#'   statistics, \code{\link{sumboxmktCnt}} for horizontal merger counts.
+#' @examples
+#' # Count cases with measured consumer harm separately at each tariff rate.
+#' subset(sumboxmktCnt_trade, Outcome == "Consumer Harm",
+#'        select = c(tariffThresh, Cnt))
 "sumboxmktCnt_trade"

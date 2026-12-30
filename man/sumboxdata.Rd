@@ -3,31 +3,62 @@
 \docType{data}
 \name{sumboxdata}
 \alias{sumboxdata}
-\title{Box Plot Statistics for "Summary" Tab for Horizontal Mergers}
+\title{Horizontal merger outcome distributions by model}
 \format{
-A data frame with 210 rows and 10 variables
+A data frame with 210 rows and 10 variables.
 \describe{
-  \item{Demand}{log, logit, aids, ces, linear}
-  \item{Model}{cournot:log, cournot:linear, bertrand:aids, bertrand:logit, bertrand:ces, auction:logit, bargaining:logit}
-  \item{Outcome}{Industry Price Change (\%), Merging Party Price Change (\%), Consumer Harm ($), Producer Benefit ($), Net Harm ($)}
-  \item{Supply}{bertrand, cournot, auction, bargaining}
-  \item{high_wisk}{upper boxplot whisker}
-  \item{low_wisk}{lower boxplot whisker}
-  \item{pct25}{25th percentile boxplot line}
-  \item{pct50}{50th percentile boxplot line}
-  \item{pct75}{75th percentile boxplot line}
-  \item{shareOutThresh}{outside share threshold in percent (20--70) }
+  \item{Demand}{log, logit, aids, ces, linear.}
+  \item{Model}{Supply and demand pair, for example \code{"bertrand:logit"}.}
+  \item{Outcome}{Industry Price Change (%), Merging Party Price Change (%),
+    Consumer Harm ($), Producer Benefit ($), Net Harm ($).}
+  \item{Supply}{bertrand, cournot, auction, bargaining.}
+  \item{high_wisk}{Upper whisker.}
+  \item{low_wisk}{Lower whisker.}
+  \item{pct25}{Lower hinge (approximately the first quartile).}
+  \item{pct50}{Median.}
+  \item{pct75}{Upper hinge (approximately the third quartile).}
+  \item{shareOutThresh}{Cumulative upper bound on the premerger outside
+    share, in percent (20, 30, 40, 50, 60 or 70).}
 }
+}
+\source{
+Horizontal merger simulation archive
+  \code{data-raw/results.RData}, summarized by \code{data-raw/ctdata.R}.
 }
 \usage{
 sumboxdata
 }
 \description{
-A dataset containing the summary statistics necessary to make boxplots according to supply, demand,
-and percent of outside share for horizontal mergers so as to examine the
-distribution of outcomes.
+Tukey boxplot statistics for simulated horizontal merger outcomes. The
+app's Summary view displays a box for each model at the selected
+outside-share cutoff.
+}
+\details{
+Price changes are percentages relative to premerger prices.
+  Consumer harm and producer benefit use the study's simulation
+  monetary units, labeled \code{$} in the archive. Net harm equals
+  consumer harm minus producer benefit. The 2019 study sets the
+  acquiring firm's revenues to 168.8 million US dollars to infer
+  market size and reports welfare in millions of US dollars. The
+  import preserves the archive's values. The original simulation
+  inputs are unavailable to verify the exact scale of the packaged
+  monetary series.
+
+  Each box uses cases with a recorded value and outside share at or below
+  the cutoff. The Summary view draws on cases before the antitrust
+  market and reporting filters applied by the Indices view.
+}
+\examples{
+# Compare median industry price changes across models.
+subset(sumboxdata,
+       Outcome == "Industry Price Change (\%)" & shareOutThresh == 30,
+       select = c(Model, pct50))
 }
 \references{
 \insertRef{screen2019}{competitiontoolbox}
+}
+\seealso{
+\code{\link{sumboxmktCnt}} for case counts,
+  \code{\link{indicboxdata}} for price change distributions by index.
 }
 \keyword{datasets}

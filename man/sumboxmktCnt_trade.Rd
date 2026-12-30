@@ -23,4 +23,13 @@ sumboxmktCnt_trade
 Counts of simulated cases with a recorded value for each outcome at each
 exact post-tariff rate in the historical tariff study.
 }
+\examples{
+# Count cases with measured consumer harm separately at each tariff rate.
+subset(sumboxmktCnt_trade, Outcome == "Consumer Harm",
+       select = c(tariffThresh, Cnt))
+}
+\seealso{
+\code{\link{sumboxdata_trade}} for outcome units and boxplot
+  statistics, \code{\link{sumboxmktCnt}} for horizontal merger counts.
+}
 \keyword{datasets}

@@ -24,9 +24,6 @@ to reproduce and compare both runs. This walkthrough uses
 
 For a horizontal Logit Bertrand merger, you can combine the merging firms’
 offerings into one product. Leave that option off to keep both products.
-After each run, select **Save for comparison** below the equilibrium checks.
-Open **Compare** to review both runs. Choose **Download CSV** before ending
-the session to keep the results.
 
 For precomputed tariff distributions, open **Numerical Simulations** and
 select **Tariffs**. Use R directly for analyses with coordination, financial
@@ -162,11 +159,15 @@ assumptions still depend on the evidence for your market.
 
 ### Does a 4% cost cut reverse the price increase?
 
-Now return to the opening question. In the app, set Prod1's **Cost Changes**
-to `-.04` (a 4% reduction in marginal cost, not four currency units), leave
-the other rows unchanged, and click **Simulate**. Each run starts from the
-entered pre-merger market, so editing the grid does not compound a second
-cost cut onto an earlier run.
+Save the merger-only run with **Save for comparison** below the equilibrium
+checks. In the input grid, set Prod1's **Post-merger Cost Changes (Proportion)**
+to `-.04` for a 4% reduction in marginal cost. Leave the other rows unchanged
+and click **Simulate**. Each scenario uses the entered pre-merger market as
+its baseline.
+
+Select **Save for comparison** again, then open **Compare** to review the
+merger-only and cost-saving runs. Choose **Download CSV** before ending the
+session to keep the results.
 
 In R, apply the same change to `fit` and compare the two scenarios side by side:
 
@@ -240,12 +241,12 @@ See @screen2019 and @sheuTaragin2021
 for those studies.
 
 For a script-based horizontal workflow, read
-[antitrust's Workflow](https://github.com/oligopod/antitrust/blob/master/vignettes/Workflow.Rmd).
-For [vertical mergers](https://github.com/oligopod/vertical/blob/main/vignettes/linked-supply-chain-merger.Rmd),
+[antitrust's Workflow](https://oligopod.github.io/antitrust/articles/Workflow.html).
+For [vertical mergers](https://oligopod.github.io/vertical/articles/linked-supply-chain-merger.html),
 the grid supplies shares without a total market size. Treat welfare figures
 as normalized values. They do not measure total dollars for the market.
 
-For [trade policies](https://github.com/oligopod/trade/blob/master/vignettes/Reference.Rmd),
+For [trade policies](https://oligopod.github.io/trade/articles/Reference.html),
 enter tariffs as fractions of consumer price. Convert a statutory duty once
 with `trade::tariff_rate(.25)` to enter 0.20. Enter 0 for a product with no
 tariff. Enter quotas as multiples of baseline output. A value of 0.75 caps

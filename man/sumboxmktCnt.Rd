@@ -3,23 +3,39 @@
 \docType{data}
 \name{sumboxmktCnt}
 \alias{sumboxmktCnt}
-\title{Number of Monte Carlo Simulations Performed in "Summary" Tab for Horizontal Mergers}
+\title{Simulation counts by horizontal merger outcome}
 \format{
-A data frame with 30 rows and 3 variables
+A data frame with 30 rows and 3 variables.
 \describe{
-  \item{Outcome}{Industry Price Change (\%), Merging Party Price Change (\%), Consumer Harm ($), Producer Benefit ($), Net Harm ($)}
-  \item{Cnt}{number of horizontal merger simulations}
-  \item{shareOutThresh}{outside share threshold in percent (20--70)}
+  \item{Outcome}{Industry Price Change (%), Merging Party Price Change (%),
+    Consumer Harm ($), Producer Benefit ($), Net Harm ($).}
+  \item{Cnt}{Number of cases with a recorded value for the outcome.}
+  \item{shareOutThresh}{Cumulative upper bound on the premerger outside
+    share, in percent (20, 30, 40, 50, 60 or 70). A case can appear
+    at multiple cutoffs or for multiple outcomes.}
 }
+}
+\source{
+Horizontal merger simulation archive
+  \code{data-raw/results.RData}, summarized by \code{data-raw/ctdata.R}.
 }
 \usage{
 sumboxmktCnt
 }
 \description{
-A dataset containing the information necessary to calculate the number of merger
-simulations used to generate the plots for the Summary tab of Numerical Simulations for Horizontal Mergers.
+Counts of cases with a recorded outcome in the app's Summary view,
+pooled across supply and demand models.
+}
+\examples{
+# Track the count as the outside-share cutoff rises.
+subset(sumboxmktCnt, Outcome == "Consumer Harm ($)",
+       select = c(shareOutThresh, Cnt))
 }
 \references{
 \insertRef{screen2019}{competitiontoolbox}
+}
+\seealso{
+\code{\link{sumboxdata}} for outcome units and boxplot statistics,
+  \code{\link{indicboxmktCnt}} for counts after index-specific filters.
 }
 \keyword{datasets}

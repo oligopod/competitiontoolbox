@@ -3,31 +3,61 @@
 \docType{data}
 \name{indicboxdata}
 \alias{indicboxdata}
-\title{Box Plot Statistics for "Indices" Tab}
+\title{Industry price changes by horizontal merger index}
 \format{
-A data frame with 2,652 rows and 10 variables
+A data frame with 2,652 rows and 10 variables.
 \describe{
-  \item{Cut_type}{Firm Count, HHI, Delta HHI, UPP, CMCR, Harm2nd}
-  \item{Cut_value}{axis units depending on Cut_type}
-  \item{shareOutThresh}{outside share threshold in percent (20--70)}
-  \item{Supply}{Pooled, bertrand, cournot, auction, bargaining}
-  \item{Demand}{Pooled, log, logit, aids, ces, linear}
-  \item{high_wisk}{upper boxplot whisker}
-  \item{low_wisk}{lower boxplot whisker}
-  \item{pct25}{25th percentile boxplot line}
-  \item{pct50}{50th percentile boxplot line}
-  \item{pct75}{75th percentile boxplot line}
+  \item{Cut_type}{Premerger firm count, postmerger Herfindahl-Hirschman
+    Index (HHI), change in HHI (Delta HHI), upward pricing pressure (UPP),
+    compensating marginal cost reduction (CMCR), or the historical
+    screening measure Harm2nd (the archive's \code{harm_2ndcut}).}
+  \item{Cut_value}{Exact number of firms for Firm Count. Other indices
+    use bins on their own scales. A label such as \code{"[0,0.6)"}
+    includes 0 and excludes 0.6.}
+  \item{shareOutThresh}{Cumulative upper bound on the premerger outside
+    share, in percent (20, 30, 40, 50, 60 or 70). A value of 30
+    includes cases with outside shares at or below 30 percent.}
+  \item{Supply}{Pooled, bertrand, cournot, auction, bargaining.}
+  \item{Demand}{Pooled, log, logit, aids, ces, linear.}
+  \item{high_wisk}{Upper whisker.}
+  \item{low_wisk}{Lower whisker.}
+  \item{pct25}{Lower hinge (approximately the first quartile).}
+  \item{pct50}{Median.}
+  \item{pct75}{Upper hinge (approximately the third quartile).}
 }
+}
+\source{
+Horizontal merger simulation archive
+  \code{data-raw/results.RData}, summarized by \code{data-raw/ctdata.R}.
 }
 \usage{
 indicboxdata
 }
 \description{
-A dataset containing the summary statistics necessary to make boxplots according to supply, demand,
-and percent of outside share for horizontal mergers. This allows for examination of the
-relationship between industry price changes and commonly used merger indices.
+Tukey boxplot statistics for industry price changes, expressed in percent
+relative to premerger prices. Each row summarizes cases in one index bin
+for the Indices view of the app's horizontal merger simulations.
+}
+\details{
+The generation script keeps simulations flagged as valid
+  antitrust markets and eligible for Hart-Scott-Rodino reporting in the
+  historical study. It excludes cases without a bin for the selected
+  index and calls \code{\link[grDevices]{boxplot.stats}} on the recorded
+  price changes. Pooled rows combine supply and demand models.
+  The original case-level inputs are unavailable to verify the
+  construction and units of the Harm2nd measure.
+}
+\examples{
+# Median and hinges for pooled UPP bins at a 30\% outside-share cutoff.
+subset(indicboxdata,
+       Cut_type == "UPP" & Supply == "Pooled" & shareOutThresh == 30,
+       select = c(Cut_value, pct25, pct50, pct75))
 }
 \references{
 \insertRef{screen2019}{competitiontoolbox}
+}
+\seealso{
+\code{\link{indicboxmktCnt}} for the historical counts,
+  \code{\link{sumboxdata}} for distributions by outcome and model.
 }
 \keyword{datasets}

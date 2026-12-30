@@ -19,7 +19,7 @@ output$plotSumATR <- renderPlot({
     ggplot2::coord_cartesian(ylim = ylimSumATR)+
     ggplot2::theme_bw() + ggplot2::theme(plot.title = ggplot2::element_text(hjust = 0.5, size = 16, face = "bold"), axis.title = ggplot2::element_text(size = 13), axis.text.x = ggplot2::element_text(angle = 45, hjust = 1, size = 11, face = "bold")) +
     ggplot2::ylab(input$outcomeSumATR) +
-    ggplot2::ggtitle(paste0(input$outcomeSumATR, ", Outside Share Less Than ", input$shareOutSumATR, "%"))
+    ggplot2::ggtitle(paste0(input$outcomeSumATR, ", Outside Share at Most ", input$shareOutSumATR, "%"))
 
 })
 
@@ -53,7 +53,7 @@ output$plotIndATR <- renderPlot({
     ggplot2::geom_hline(yintercept=0, col = "#d95f02",linetype = "dashed") +
     ggplot2::geom_hline(yintercept=c(1,5,10), linetype="dashed") +
     ggplot2::scale_y_continuous(breaks = c(seq(from=0, to=30, by=10), 1, 5, 10)) +
-    ggplot2::ggtitle(paste0(input$indexIndATR,", Outside Share Less Than ",input$shareOutIndATR, "% (", input$pooledIndATR,")"))
+    ggplot2::ggtitle(paste0(input$indexIndATR,", Outside Share at Most ",input$shareOutIndATR, "% (", input$pooledIndATR,")"))
 
   if (!pooled) {
     plotInd <- plotInd + ggplot2::facet_wrap(Supply ~ Demand, scales = "fixed", nrow = 1) +
@@ -84,7 +84,8 @@ output$sumNumMergerTariffs <- renderUI({
 # Horizontal
 output$indicNumMergerATR <- renderUI({
   indicNumMerg <- prettyNum(indicboxmktCnt$Cnt[which(indicboxmktCnt$Cut_type == input$indexIndATR & indicboxmktCnt$shareOutThresh == input$shareOutIndATR )], big.mark=",")
-  HTML(paste("Examine the relationship between industry price changes and commonly used merger indices from", prettyNum((indicNumMerg), big.mark=","), "simulated horizontal mergers."))
+  HTML(paste("The historical count for this index and cutoff is", indicNumMerg,
+             "simulated horizontal mergers."))
 })
 
 
@@ -95,9 +96,9 @@ output$capSumATR <- renderText({
 })
 
 captionSumATR <- reactive({
-  switch(input$outcomeSumATR, 'Consumer Harm ($)' = "Consumer Harm Measured in Dollars.",
-                              'Producer Benefit ($)' = "Producer Benefit Measured in Dollars.",
-                              'Net Harm ($)' = "Consumer harm minus producer benefit, in dollars.",
+  switch(input$outcomeSumATR, 'Consumer Harm ($)' = "Consumer harm in simulation monetary units.",
+                              'Producer Benefit ($)' = "Producer benefit in simulation monetary units.",
+                              'Net Harm ($)' = "Consumer harm minus producer benefit, in simulation monetary units.",
                               'Industry Price Change (%)' = "Industry Price Change Measured as a Percent Change from Pre-Merger Price",
                               'Merging Party Price Change (%)' = "Merging Party Price Change as a Percent Change from Pre-Merger Price")
 })

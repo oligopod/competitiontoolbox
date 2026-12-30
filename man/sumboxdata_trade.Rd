@@ -40,4 +40,14 @@ The corresponding historical
   and simulation inputs were unavailable for rerunning the study, so the
   currency and market-size normalization remain unverified.
 }
+\examples{
+# Compare median industry price changes at exactly a 20\% post-tariff rate.
+subset(sumboxdata_trade,
+       Outcome == "Industry Price Change" & tariffThresh == 20,
+       select = c(Model, pct50))
+}
+\seealso{
+\code{\link{sumboxmktCnt_trade}} for case counts,
+  \code{\link{sumboxdata}} for horizontal merger outcome distributions.
+}
 \keyword{datasets}
