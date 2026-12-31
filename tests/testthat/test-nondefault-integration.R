@@ -244,12 +244,16 @@ test_that("horizontal reports use the public price index and auction dollar unit
   expect_equal(market[["Industry Price Change (%)"]][1],
                100 * antitrust::calcPriceDelta(res, market = TRUE, index = "paasche"))
   expect_equal(market[["HHI Change"]][1], 2400)
-  data[[prices]][1:4] <- c(10, NA, NA, NA)
-  res <- ct_app_env$mergersSims("2nd Score Auction", "logit (unknown elasticity)", data, -1)
+  data[[prices]][1:4] <- NA_real_
+  # Conditional dollar markups implied by alpha = -0.5 and 20% outside.
+  q <- .8 * c(.4, .3, .3, .3)
+  data[1:4, 6] <- -log1p(-q) / (.5 * q)
+  res <- ct_app_env$mergersSims("2nd Score Auction", "logit (unknown elasticity)", data, -1,
+                                auctionMarginUnits = "level")
   ct_app_env$values <- list(inputData = data)
   ct_app_env$supply <- function() "2nd Score Auction"
   ct_app_env$demand <- function() "logit (unknown elasticity)"
-  ct_app_env$input <- list(enterElast = -1)
+  ct_app_env$input <- list(enterElast = -1, auctionMarginUnits = "level")
   replay <- new.env(parent = globalenv())
   capture.output(eval(parse(text = ct_app_env$mergersTemplateCode("Horizontal")), replay))
   for (table in list(ct_app_env$mergersSummary(res), replay$market_summary)) {
@@ -257,5 +261,37 @@ test_that("horizontal reports use the public price index and auction dollar unit
                  antitrust::calcPriceDelta(res, levels = TRUE, market = TRUE))
     expect_equal(table[["Merging Party Price Change ($/unit)"]][1],
                  antitrust::calcPriceDelta(res, levels = TRUE, party = TRUE))
+  }
+})
+
+test_that("a missing auction price cannot reinterpret the other products' margins", {
+  ct_load_core(include_templates = TRUE)
+  data <- ct_default_inputs("Horizontal")
+  spec <- ct_app_env$model_spec("Horizontal", "2nd Score Auction", "logit (unknown elasticity)")
+  data[4, 4] <- NA_real_
+  expect_error(ct_app_env$run_model(spec, data), "positive price in the same row")
+  expect_error(ct_app_env$run_model(spec, data, list(auctionMarginUnits = "level")),
+               "positive price for each dollar margin")
+  known <- ct_app_env$model_spec("Horizontal", "2nd Score Auction", "logit")
+  expect_error(ct_app_env$run_model(known, data, list(mktElast = -1)), "all auction prices")
+  unpriced <- data
+  unpriced[1:4, 4] <- NA_real_
+  expect_error(ct_app_env$run_model(known, unpriced, list(mktElast = -1)), "all auction prices")
+  data[4, 6] <- NA_real_
+  pct <- ct_app_env$run_model(spec, data)
+  dollars <- data
+  dollars[1:3, 6] <- data[1:3, 6] * data[1:3, 4]
+  level <- ct_app_env$run_model(spec, dollars, list(auctionMarginUnits = "level"))
+  expect_equal(pct@margins, level@margins)
+  expect_equal(unname(pct@margins[1:3]), rep(2.5, 3))
+  ct_app_env$supply <- function() spec$supply
+  ct_app_env$demand <- function() spec$demand_label
+  for (result in list(pct, level)) {
+    replay <- new.env(parent = globalenv())
+    saved <- ct_app_env$model_result_inputs(result)
+    program <- ct_app_env$mergersTemplateCode("Horizontal", saved)
+    capture.output(eval(parse(text = program), envir = replay))
+    expect_equal(antitrust::calcPriceDelta(replay$simres, levels = TRUE),
+                 antitrust::calcPriceDelta(pct, levels = TRUE))
   }
 })

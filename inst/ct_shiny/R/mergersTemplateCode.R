@@ -3,7 +3,7 @@ mergersTemplateCode <- function(type, indata = NULL) {
   spec <- model_spec(type, supply(), demand())
   if (is.null(indata)) {
     grid <- if (type == "Horizontal") values$inputData else valuesVertical$inputData
-    indata <- normalize_model_inputs(type, grid, spec)
+    indata <- normalize_model_inputs(type, grid, spec, input$auctionMarginUnits)
   }
 
   if (identical(type, "Horizontal")) {
@@ -43,7 +43,13 @@ mergersTemplateCode <- function(type, indata = NULL) {
           "  insideSize <- sum(prices * output, na.rm = TRUE)",
           "}")
       },
-      if (spec$conduct == "auction2nd") "if (!missPrices) margins <- margins * prices",
+      if (spec$conduct == "auction2nd") {
+        c("if (simdata$auctionMarginUnits[1L] == 'proportion') {",
+          "  if (any(!is.na(margins) & (is.na(prices) | prices <= 0)))",
+          "    stop('Each proportional margin requires a positive price in the same row.')",
+          "  margins <- margins * prices",
+          "}")
+      },
       paste0("mktElast <- ", this_elast),
       paste0(
         "upstreamSpec <- antitrust::model_spec(demand = ",

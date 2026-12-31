@@ -384,6 +384,12 @@ horizontal_merger_page <- function() {
       ),
       radioButtons("supply", "Competitive Interaction:", choices = c("Bertrand", "2nd Score Auction", "Cournot")),
       conditionalPanel(
+        condition = "input.supply == '2nd Score Auction'",
+        radioButtons("auctionMarginUnits", "Margin units",
+          choices = c("Proportion of price" = "proportion", "Dollars per unit" = "level")),
+        helpText("Each proportional margin needs its own price. Changing units leaves the numbers in the grid unchanged.")
+      ),
+      conditionalPanel(
         condition = "input.supply == 'Bertrand' & input.calcElast.includes('elasticity') == true",
         selectInput("demand1", "Demand Specification:", choices = model_demand_choices("Horizontal", "Bertrand", TRUE))
       ),
@@ -394,12 +400,12 @@ horizontal_merger_page <- function() {
       conditionalPanel(
         condition = "input.supply == '2nd Score Auction' & input.calcElast.includes('elasticity') == true",
         selectInput("demand3", "Demand Specification:", choices = model_demand_choices("Horizontal", "2nd Score Auction", TRUE)),
-        helpText(tags$b("Note:"), "2nd Score Auction only requires a single price.")
+        helpText(tags$b("Note:"), "Supply all prices when using a market elasticity.")
       ),
       conditionalPanel(
         condition = "input.supply == '2nd Score Auction' & input.calcElast.includes('elasticity') == false",
         selectInput("demand4", "Demand Specification:", choices = model_demand_choices("Horizontal", "2nd Score Auction", FALSE)),
-        helpText(tags$b("Note:"), "2nd Score Auction does not require prices.")
+        helpText(tags$b("Note:"), "With dollar margins you can omit all prices. Otherwise supply a price for each reported margin.")
       ),
       conditionalPanel(
         condition = "input.supply == 'Cournot' & input.calcElast.includes('elasticity') == true",

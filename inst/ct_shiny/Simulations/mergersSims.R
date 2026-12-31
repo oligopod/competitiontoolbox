@@ -1,8 +1,8 @@
 mergersSims <- function(supply, demand = "logit", indata, mktElast = NA_real_,
-                        type = c("Horizontal", "Vertical")) {
+                        type = c("Horizontal", "Vertical"), auctionMarginUnits = NULL) {
   type <- match.arg(type)
   spec <- model_spec(type, supply, demand)
-  run_model(spec, indata, list(mktElast = mktElast))
+  run_model(spec, indata, list(mktElast = mktElast, auctionMarginUnits = auctionMarginUnits))
 }
 
 ## The Shiny registry owns the page-level dispatch, while these adapters own
@@ -26,9 +26,9 @@ run_horizontal_model <- function(spec, indata, params = list()) {
     }
     shares_revenue <- prices * shares_quantity /
       sum(prices * shares_quantity, na.rm = TRUE)
-    if (identical(spec$supply, "2nd Score Auction")) {
-      margins <- margins * prices
-    }
+  }
+  if (identical(spec$conduct, "auction2nd") && indata$auctionMarginUnits[1L] == "proportion") {
+    margins <- margins * prices
   }
 
   ## The app records one owner label per product.  Cournot's homogeneous

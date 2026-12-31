@@ -242,7 +242,7 @@ normalize_model_owners <- function(data, columns, required = TRUE) {
   data
 }
 
-normalize_model_inputs <- function(page, indata, spec = NULL) {
+normalize_model_inputs <- function(page, indata, spec = NULL, auctionMarginUnits = NULL) {
   filled <- Reduce(`|`, lapply(indata, function(column) {
     values <- trimws(as.character(column), whitespace = "[\\h\\v]")
     !is.na(values) & nzchar(values)
@@ -288,7 +288,6 @@ normalize_model_inputs <- function(page, indata, spec = NULL) {
   }
 
   one_price <- (identical(spec$conduct, "cournot") && spec$demand_id %in% c("linear", "loglin")) ||
-    (identical(spec$conduct, "auction2nd") && identical(spec$calibration, "known")) ||
     (identical(spec$conduct, "moncom") && identical(spec$demand_id, "logit"))
   optional_prices <- identical(spec$demand_id, "aids") || identical(spec$conduct, "auction2nd")
   indata$Prices <- input_number(indata, "Prices", "Price", nonnegative,
@@ -300,6 +299,23 @@ normalize_model_inputs <- function(page, indata, spec = NULL) {
   indata$Margins <- input_number(indata, "Margins", "Margin", required = FALSE)
 
   if (page == "Horizontal") {
+    if (identical(spec$conduct, "auction2nd")) {
+      if (is.null(auctionMarginUnits)) auctionMarginUnits <- "proportion"
+      if (!identical(auctionMarginUnits, "proportion") && !identical(auctionMarginUnits, "level"))
+        stop("Choose proportional or per-unit auction margins.", call. = FALSE)
+      if (identical(spec$calibration, "known") && anyNA(indata$Prices))
+        stop("Supply all auction prices when using a market elasticity.", call. = FALSE)
+      if (auctionMarginUnits == "proportion" &&
+          any(!is.na(indata$Margins) & (is.na(indata$Prices) | indata$Prices <= 0))) {
+        stop("Each proportional margin requires a positive price in the same row. ",
+             "Supply that price or clear the margin. For price-free estimation, enter dollar margins.",
+             call. = FALSE)
+      }
+      if (auctionMarginUnits == "level" && !all(is.na(indata$Prices)) &&
+          any(!is.na(indata$Margins) & (is.na(indata$Prices) | indata$Prices <= 0)))
+        stop("Supply a positive price for each dollar margin or omit all prices.", call. = FALSE)
+      indata$auctionMarginUnits <- auctionMarginUnits
+    }
     indata$mcDelta <- input_number(indata, "mcDeltaInput", "Marginal cost change", required = FALSE)
     indata$mcDelta[is.na(indata$mcDelta)] <- 0
     owner_columns <- c("Pre-merger\n Owner", "Post-merger\n Owner")
@@ -342,7 +358,7 @@ run_model <- function(spec, data, params = list()) {
       stop("Enter a finite negative market elasticity for this calibration.", call. = FALSE)
     }
   }
-  data <- normalize_model_inputs(spec$page, data, spec)
+  data <- normalize_model_inputs(spec$page, data, spec, params$auctionMarginUnits)
   execution <- switch(
     spec$page,
     Horizontal = run_horizontal_model(spec, data, params),

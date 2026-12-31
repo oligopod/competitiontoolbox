@@ -1,3 +1,7 @@
+# competitiontoolbox 0.9.1.9006
+
+- Choose proportional or per-unit margins explicitly for horizontal second-score auctions. Editing prices leaves margin units unchanged. Generated R code uses the same units.
+
 # competitiontoolbox 0.9.1.9005
 
 - Run a simulation only when the corresponding Simulate button is clicked.

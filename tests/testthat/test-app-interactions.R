@@ -212,6 +212,28 @@ test_that("A: actual Shiny session routes pages and recovers from invalid edited
       expect_true(nzchar(output$plotSumATR$src))
       expect_match(output$indicNumMergerATR$html, "[1-9]")
     }
+
+    # The grid is live, but the units of a saved simulation must stay fixed.
+    session$setInputs(menu = "Horizontal", supply = "2nd Score Auction",
+      calcElast = "2 or more margins", demand4 = "logit (unknown elasticity)",
+      auctionMarginUnits = "proportion")
+    grid <- valid
+    grid[4, 4] <- NA_real_
+    edit_grid("hot", grid)
+    session$setInputs(simulate = 6L)
+    expect_null(values$sim)
+    expect_match(values$msg$error, "positive price in the same row")
+    grid[1:4, 4] <- NA_real_
+    q <- .8 * c(.4, .3, .3, .3)
+    grid[1:4, 6] <- -log1p(-q) / (.5 * q)
+    edit_grid("hot", grid)
+    session$setInputs(auctionMarginUnits = "level", simulate = 7L)
+    expect_null(values$msg$error)
+    expect_equal(unname(values$sim@slopes$alpha), -.5, tolerance = 1e-5)
+    saved <- values$code
+    session$setInputs(auctionMarginUnits = "proportion")
+    expect_identical(values$code, saved)
+    expect_identical(unique(model_result_inputs(values$sim)$auctionMarginUnits), "level")
   })
 })
 

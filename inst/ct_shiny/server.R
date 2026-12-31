@@ -188,7 +188,8 @@ shinyServer(function(input, output, session) {
         state$code <- state$market <- state$checks <- state$details <- NULL
         run <- msgCatcher({
           spec <- model_spec(page, supply(), demand())
-          run_model(spec, state$inputData, list(mktElast = elasticity(), combine = isTRUE(input$combineProducts)))
+          run_model(spec, state$inputData, list(mktElast = elasticity(),
+            combine = isTRUE(input$combineProducts), auctionMarginUnits = input$auctionMarginUnits))
         })
         state$sim <- run$value
         if (!is.null(run$value)) {

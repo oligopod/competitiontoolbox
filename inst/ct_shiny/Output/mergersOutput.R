@@ -13,7 +13,7 @@ output$hot <- renderRHandsontable({
   if(input$supply == "2nd Score Auction"){colnames(inputData)[grepl("Cost Changes",colnames(inputData))] <-'Post-merger\n Cost Changes\n($/unit)'}
   else{colnames(inputData)[grepl("Cost Changes",colnames(inputData))] <-'Post-merger\n Cost Changes\n(Proportion)'}
 
-  if(missPrices && input$supply == "2nd Score Auction"){colnames(inputData)[grepl("Margins",colnames(inputData))] <- "Margins\n ($/unit)"}
+  if(input$supply == "2nd Score Auction" && identical(input$auctionMarginUnits, "level")){colnames(inputData)[grepl("Margins",colnames(inputData))] <- "Margins\n ($/unit)"}
   else{colnames(inputData)[grepl("Margins",colnames(inputData))] <- "Margins\n (p-c)/p"}
 
   if (missPrices && model_demand_id(demand()) %in% c("ces", "aids")){colnames(inputData)[grepl("Quantities",colnames(inputData))] <- "Revenues"}
